@@ -1,0 +1,7 @@
+{
+  "name": "team-honolulu-dashboard",
+  "private": true,
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.24.0"
+  }
+}

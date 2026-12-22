@@ -1672,6 +1672,7 @@ function attachHandlers(){
     const statusSel = document.getElementById('f_status');
     const paySync = wirePayment('payf', () => (statusSel.value === 'Paid' || statusSel.value === 'Partial') ? 1 : (parseFloat(paidInput.value || 0) || 0), recvFor, () => true);
     ['input', 'change'].forEach(ev => document.getElementById('saleForm').addEventListener(ev, () => setTimeout(paySync, 0)));
+    wireReceiptReader();
   }
   const soldBySel = document.getElementById('f_soldby');
   if(soldBySel){
@@ -2144,7 +2145,7 @@ function renderPickPreview(k, savedNote){
   const p = pendingProof[k];
   if(p){
     prev.innerHTML = `<img src="${p.url}" alt="Photo preview"><div class="prev-row"><span class="sku">JPEG · ${kb(p.size)}</span><button type="button" class="btn-cancel-text" id="${k}_rm">Remove</button></div>`;
-    document.getElementById(k + '_rm').onclick = () => { URL.revokeObjectURL(p.url); delete pendingProof[k]; renderPickPreview(k, savedNote); };
+    document.getElementById(k + '_rm').onclick = () => { URL.revokeObjectURL(p.url); delete pendingProof[k]; renderPickPreview(k, savedNote); if(k === 'payf') receiptPhotoChanged(); };
   } else prev.innerHTML = savedNote ? `<div class="hint">${savedNote}</div>` : '';
 }
 function wireProofPicker(k, savedNote){
@@ -2158,6 +2159,7 @@ function wireProofPicker(k, savedNote){
       if(pendingProof[k]) URL.revokeObjectURL(pendingProof[k].url);
       pendingProof[k] = {blob, url: URL.createObjectURL(blob), size: blob.size};
       renderPickPreview(k, savedNote);
+      if(k === 'payf') receiptPhotoChanged();
     }catch(e){
       err.textContent = e.message === 'too-big' ? 'That file is too large (over 40 MB). Take a new photo or a screenshot.'
         : "Couldn't read that photo. Try Choose from gallery, or take a screenshot of the receipt first.";
@@ -2209,6 +2211,7 @@ function paymentFieldsHtml(k, s){
     <div class="field" id="${k}_recvF" style="display:none;"><label>Received by</label><select id="${k}_recv">${PARTNERS.map(p => `<option ${p === (s.receivedBy || '') ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
     <div class="field" id="${k}_refF"><label>Reference number</label><input type="text" id="${k}_ref" value="${esc(baseRef(s.paymentRef))}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
     ${proofPickerHtml(k, 'Proof image')}
+    ${k === 'payf' ? '<div id="rc_status" role="status" aria-live="polite"></div>' : ''}
     <div class="hint" id="${k}_note"></div>
     <div class="error" id="${k}_err"></div>
   </div><span data-saved-note="${k}" hidden>${esc(saved)}</span>`;
@@ -2261,6 +2264,152 @@ function payColsFor(pay, path, atIso, i){
   return {payment_method: f.payment_method, paid_to: f.paid_to, received_by: f.received_by,
     payment_ref: f.payment_ref ? (i === 0 ? f.payment_ref : `${f.payment_ref} · part ${i + 1}`) : null,
     proof_path: pay.cash ? null : path, proof_at: pay.cash ? null : atIso};
+}
+
+// ---- Read the reference number from the proof photo (Log a sale) ------------------------------------
+// The photo goes to our own /api/read-receipt function. It only fills fields in; it never saves.
+const RC_URL = '/api/read-receipt';
+const RC_TAG = 'Read from receipt, please check';
+let rcToken = null;            // {token, expiresAt}; in memory only
+let rcRun = 0;                 // bumps when the photo changes, so a late answer for an old photo is ignored
+let rcResult = null;           // last answer for the current photo
+let rcFilled = {};             // field id -> value we put there
+let rcBusy = false;
+
+function rcSay(text, kind){
+  const el = document.getElementById('rc_status'); if(!el) return;
+  el.innerHTML = text ? `<div class="${kind === 'bad' ? 'error' : 'hint'}" style="margin-bottom:12px;">${esc(text)}</div>` : '';
+}
+function rcUntag(id){ const t = document.getElementById(id + '_rctag'); if(t) t.remove(); }
+function rcFill(id, value){
+  const el = document.getElementById(id); if(!el) return false;
+  if(el.value && el.value !== rcFilled[id]) return false;          // never overwrite what was typed
+  el.value = value; rcFilled[id] = el.value;
+  rcUntag(id);
+  el.insertAdjacentHTML('afterend', `<div class="hint" id="${id}_rctag" style="color:var(--blue-text);font-weight:600;">${RC_TAG}</div>`);
+  el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', {bubbles: true}));
+  return true;
+}
+// Takes back anything we filled that hasn't been edited, e.g. when the photo is removed or replaced.
+function rcClear(){
+  Object.keys(rcFilled).forEach(id => {
+    const el = document.getElementById(id);
+    if(el && el.value === rcFilled[id]){ el.value = ''; el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', {bubbles: true})); }
+    rcUntag(id);
+  });
+  rcFilled = {}; rcResult = null;
+}
+// The total this form would save, worked out the same way the save does it.
+function rcSaleTotal(){
+  const v = id => (document.getElementById(id) || {}).value;
+  const qty = parseInt(v('f_qty'), 10), tier = v('f_price');
+  if(!(qty > 0)) return 0;
+  if(tier === 'cost'){
+    const plan = allocateFifo(v('f_sku'), qty);
+    return plan.short ? 0 : round2(plan.parts.reduce((a, p) => a + round2(p.qty * round2(p.row.landedCost)), 0));
+  }
+  return round2(qty * (tier === 'custom' ? (parseFloat(v('f_customPrice')) || 0) : (PRICE[tier] || 0)));
+}
+// Amount and duplicate-reference warnings. Warnings only: saving is never blocked from here.
+function rcWarn(){
+  const el = document.getElementById('rc_warn'); if(!el) return;
+  const out = [], total = rcSaleTotal(), amt = rcResult && rcResult.amount;
+  if(amt > 0 && total > 0 && Math.abs(amt - total) >= 0.01)
+    out.push(`The receipt shows ₱${amt.toLocaleString()} but the sale total is ₱${total.toLocaleString()}. Check the price, quantity and payment status.`);
+  const ref = (document.getElementById('payf_ref') || {}).value || '';
+  const cash = (document.getElementById('payf_method') || {}).value === 'Cash';
+  if(ref.trim() && !cash){
+    const owner = findRefOwner(ref, null);
+    if(owner) out.push(`Duplicate reference: already used by the sale to ${owner.customer} on ${owner.date} (${owner.qty} × ${owner.skuName || owner.skuCode}).`);
+    const key = normText(baseRef(ref)).trim();
+    const remit = (state.remits || []).find(r => normText(baseRef(r.reference)).trim() === key);
+    if(remit) out.push(`Duplicate reference: already used by ${remit.partner}'s remit on ${remit.remit_date}.`);
+  }
+  el.innerHTML = out.map(t => `<div class="error" style="margin-bottom:12px;">${esc(t)}</div>`).join('');
+}
+
+async function rcFetch(headers, body){
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 45000);
+  try{ return await fetch(RC_URL, {method: 'POST', headers, body, signal: ctl.signal}); }
+  finally{ clearTimeout(timer); }
+}
+function rcFail(status){
+  if(status === 401) return "That PIN didn't work, so the receipt wasn't read. Check the PIN, or type the reference number yourself.";
+  if(status === 429) return 'Too many tries. Wait a few minutes, or type the reference number yourself.';
+  if(status === 404 || status === 501) return "Receipt reading isn't set up yet. Type the reference number yourself.";
+  return "Couldn't read the receipt. Type the reference number yourself.";
+}
+const rcBase64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+
+async function rcRead(){
+  const pend = pendingProof.payf;
+  if(!pend || rcBusy || rcResult || !document.getElementById('rc_status')) return;
+  if(navigator.onLine === false){ rcSay("You're offline, so the receipt wasn't read. Type the reference number yourself.", 'bad'); return; }
+  const pin = pinValue('f_pin');
+  if(!pin){ rcSay('Enter the PIN below to read this receipt automatically, or type the reference number yourself.'); return; }
+  const run = rcRun;
+  rcBusy = true;
+  rcSay('Reading receipt...');
+  try{
+    const image = await rcBase64(pend.blob);
+    let res;
+    for(let attempt = 0; attempt < 2; attempt++){
+      if(!rcToken || rcToken.expiresAt < Date.now() + 30000){
+        const t = await rcFetch({'x-pin': pin});
+        if(!t.ok){ if(run === rcRun) rcSay(rcFail(t.status), 'bad'); return; }
+        rcToken = await t.json();
+      }
+      res = await rcFetch({'Content-Type': 'application/json', Authorization: 'Bearer ' + rcToken.token}, JSON.stringify({image}));
+      if(res.status !== 401) break;
+      rcToken = null;
+    }
+    if(run !== rcRun) return;
+    if(!res.ok){ rcSay(rcFail(res.status), 'bad'); return; }
+    rcApply(await res.json());
+  }catch(e){
+    if(run === rcRun) rcSay(rcFail(0), 'bad');
+  }finally{
+    rcBusy = false;
+    if(run !== rcRun) rcRead();        // the photo was changed while we were reading
+  }
+}
+function rcApply(d){
+  if(!d || d.is_payment_receipt !== true){ rcResult = {}; rcSay("This doesn't look like a payment receipt. Check the photo, or type the reference number yourself.", 'bad'); return; }
+  if(d.confidence === 'low'){ rcResult = {}; rcSay("The receipt is hard to read, so nothing was filled in. Type the reference number yourself, or retake the photo.", 'bad'); return; }
+  rcResult = {amount: typeof d.amount === 'number' ? d.amount : null};
+  const bank = String(d.bank_or_app || '').toLowerCase().replace(/[^a-z]/g, '');
+  const method = PAY_METHODS.find(m => m !== 'Cash' && m !== 'Other' && bank.includes(m.toLowerCase()));
+  if(method) rcFill('payf_method', method);
+  const ref = String(d.reference_number || '').trim();
+  const refFilled = ref && rcFill('payf_ref', ref);
+  if(rcResult.amount > 0) rcFill('f_paid', String(rcResult.amount));
+  const seen = [d.recipient && `paid to ${d.recipient}`, d.date && `dated ${d.date}`].filter(Boolean).join(', ');
+  const note = seen ? ` Receipt ${seen}.` : '';
+  if(!ref) rcSay("Couldn't read the reference number. Type it yourself." + note, 'bad');
+  else if(!refFilled) rcSay(`The receipt's reference reads ${ref}. Yours was left as typed.` + note);
+  else rcSay('Receipt read. Please check the fields.' + note);
+  rcWarn();
+}
+function receiptPhotoChanged(){
+  rcRun++;
+  rcClear();
+  rcSay('');
+  rcWarn();
+  rcRead();
+}
+function wireReceiptReader(){
+  const form = document.getElementById('saleForm'), status = document.getElementById('rc_status');
+  if(!form || !status) return;
+  rcRun++; rcFilled = {}; rcResult = null;
+  status.insertAdjacentHTML('afterend', '<div id="rc_warn"></div>');
+  ['input', 'change'].forEach(ev => form.addEventListener(ev, e => {
+    const id = e.target && e.target.id;
+    if(e.isTrusted && rcFilled[id] !== undefined && e.target.value !== rcFilled[id]){ rcUntag(id); delete rcFilled[id]; }
+    setTimeout(rcWarn, 0);
+  }));
+  const pinBox = document.getElementById('f_pin');
+  if(pinBox) pinBox.addEventListener('change', () => rcRead());
+  if(pendingProof.payf) rcRead();     // a photo kept from before a failed save or a tab switch
 }
 
 // ---- Proof viewer (private images need the PIN) ---------------------------------------------------
