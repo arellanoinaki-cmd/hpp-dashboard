@@ -2269,7 +2269,7 @@ function payColsFor(pay, path, atIso, i){
 // ---- Read the reference number from the proof photo (Log a sale) ------------------------------------
 // The photo is read on this device by the files in /ocr, loaded only once a receipt is picked. Nothing is
 // sent anywhere to be read, no PIN is needed, and it only fills fields in; it never saves.
-const RC_SCRIPT = '/ocr/reader.js';
+const RC_SCRIPT = '/reader.js';
 const RC_TAG = 'Read on this device, please check carefully';
 const RC_LIMIT = 20000;        // give up after about 20 seconds
 let rcRun = 0;                 // bumps when the photo changes, so a late answer for an old photo is ignored
