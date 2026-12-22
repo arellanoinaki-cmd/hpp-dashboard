@@ -1,0 +1,2392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Team Honolulu Dashboard</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Honolulu">
+<meta name="theme-color" content="#1338BE">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Inter+Tight:wght@400;800&display=swap" rel="stylesheet">
+<script>
+(function(){
+  try{
+    var t = localStorage.getItem('hpp_theme');
+    if(t !== 'light' && t !== 'dark'){
+      t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  }catch(e){}
+})();
+</script>
+<style>
+  /* ===== Team Honolulu design tokens ===== */
+  :root{
+    --blue:#1338BE; --blue-dark:#0F2FA8; --ink:#0A0A0A; --white:#FFFFFF; --grey:#ECECE8;
+    --page:#ECECE8; --shell:#F6F6F3; --card:#FFFFFF; --fill:#ECECE8; --stripe:#F4F4F1;
+    --text:#0A0A0A; --text-2:#5C5C58; --text-3:#85857F;
+    --line:rgba(10,10,10,.09);
+    --blue-text:#1338BE;            /* blue used as text/borders on light surfaces */
+    --chip-on-bg:#FFFFFF; --chip-on-fg:#1338BE; --chip-on-bd:#1338BE;
+    --st-in-bg:#ECECE8; --st-in-fg:#0A0A0A;
+    --st-low-bg:#F3E6C8; --st-low-fg:#8A5A00;
+    --st-out-bg:#F1DADA; --st-out-fg:#8C2F2F;
+    --danger:#8C2F2F;
+    --dot-white-bg:#FFFFFF;
+    --bar:#1338BE; --bar-track:#ECECE8;
+    --focus:rgba(19,56,190,.28);
+    --r-shell:36px; --r-card:24px; --r-md:16px; --r-sm:12px;
+    --ease:cubic-bezier(.4,0,.2,1);
+    --f-display:'Inter Tight',-apple-system,'Helvetica Neue',Arial,sans-serif;
+    --f-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+    --f-sans:'Inter Tight',-apple-system,'Helvetica Neue',Arial,sans-serif;
+    --f-peso:-apple-system,"Helvetica Neue",Arial,sans-serif;
+  }
+  /* Dark: blue text uses #8196F5 (contrast 7.2:1 on the page, 6.1:1 on cards, 5.2:1 on input fills) */
+  [data-theme="dark"]{
+    --page:#0A0A0A; --shell:#121212; --card:#1C1C1C; --fill:#2A2A2A; --stripe:#222222;
+    --text:#F4F4F2; --text-2:#A8A8A3; --text-3:#7C7C77;
+    --line:rgba(255,255,255,.09);
+    --blue-text:#8196F5;
+    --chip-on-bg:#1C1C1C; --chip-on-fg:#8196F5; --chip-on-bd:#8196F5;
+    --st-in-bg:#2A2A2A; --st-in-fg:#F4F4F2;
+    --st-low-bg:#3A3018; --st-low-fg:#E8C06A;
+    --st-out-bg:#3D2323; --st-out-fg:#F0A3A3;
+    --danger:#F0A3A3;
+    --dot-white-bg:#FFFFFF;
+    --bar:#1338BE; --bar-track:#2A2A2A;
+    --focus:rgba(129,150,245,.35);
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{margin:0;background:var(--page);font-family:var(--f-sans);font-weight:400;font-size:15px;line-height:1.45;color:var(--text);transition:background-color .3s var(--ease),color .3s var(--ease);}
+  .peso{font-family:var(--f-peso);font-weight:inherit;letter-spacing:0;}
+  .mono,.label,th,.chip,.badge,.sku,.meta,.tab-btn,.eyebrow{font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.06em;}
+
+  /* ===== Frame: left rail + one large rounded container ===== */
+  .frame{display:flex;align-items:flex-start;justify-content:center;gap:16px;padding:20px 20px 40px;max-width:1380px;margin:0 auto;}
+  .rail{position:sticky;top:20px;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border-radius:999px;background:var(--shell);border:1px solid var(--line);}
+  .theme-toggle{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--text);cursor:pointer;transition:background-color .2s var(--ease),transform .15s var(--ease);flex-shrink:0;padding:0;}
+  .theme-toggle:hover{background:var(--fill);}
+  .theme-toggle:active{transform:scale(.92);}
+  .theme-toggle svg{width:17px;height:17px;}
+  .rail-top{display:none;}
+  .wrap{flex:1 1 auto;min-width:0;max-width:1200px;background:var(--shell);border:1px solid var(--line);border-radius:var(--r-shell);padding:24px 28px 40px;transition:background-color .3s var(--ease);}
+
+  /* ===== Top bar: logo chip, pill tabs, user pill ===== */
+  .topbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  .logo-chip{display:flex;align-items:center;justify-content:center;background:var(--blue);border-radius:18px;padding:12px 16px;flex-shrink:0;}
+  .logo-chip img{display:block;height:22px;width:auto;}
+  nav#tabs{display:flex;gap:4px;padding:5px;border-radius:999px;background:var(--card);border:1px solid var(--line);overflow-x:auto;max-width:100%;scrollbar-width:none;margin:0 auto;}
+  nav#tabs::-webkit-scrollbar{display:none;}
+  .tab-btn{background:transparent;border:none;color:var(--text-2);font-weight:600;font-size:12px;padding:10px 16px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:background-color .2s var(--ease),color .2s var(--ease);}
+  .tab-btn:hover{color:var(--text);}
+  .tab-btn.active{background:var(--blue);color:#FFFFFF;}
+  .who{display:flex;align-items:center;gap:8px;}
+  .user-pill{position:relative;display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 5px;min-width:0;}
+  .user-pill .av{width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-family:var(--f-mono);font-size:11px;font-weight:600;letter-spacing:.04em;flex-shrink:0;}
+  .user-pill .who-label{font-family:var(--f-mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-3);line-height:1;display:block;margin-bottom:2px;}
+  .user-pill .who-text{min-width:0;}
+  .user-pill select{appearance:none;-webkit-appearance:none;background:transparent;border:none;color:var(--text);font-family:var(--f-sans);font-size:14px;font-weight:600;padding:0 18px 0 0;width:auto;max-width:190px;cursor:pointer;border-radius:0;}
+  .user-pill select:focus{box-shadow:none;outline:none;}
+  .user-pill:focus-within{box-shadow:0 0 0 3px var(--focus);}
+  .user-pill .chev{position:absolute;right:14px;bottom:11px;width:12px;height:12px;pointer-events:none;color:var(--text-2);}
+
+  main{padding:28px 0 0;opacity:1;transform:translateY(0);transition:opacity .28s var(--ease),transform .28s var(--ease);}
+  main.fade{opacity:0;transform:translateY(6px);}
+
+  /* ===== Type ===== */
+  h1,h2,h3,.display{font-family:var(--f-display);font-weight:800;letter-spacing:-.035em;margin:0;}
+  .greet h1{font-size:40px;line-height:1.05;}
+  .greet p{margin:8px 0 0;color:var(--text-2);font-size:15px;}
+  h2{font-size:26px;line-height:1.1;margin:0 0 6px;}
+  h3{font-size:18px;}
+  .section-desc{color:var(--text-2);font-size:14px;margin:0 0 1.25rem;line-height:1.5;}
+  .section{margin-top:40px;}
+  .label{font-size:11px;font-weight:400;color:var(--text-2);}
+  .eyebrow{font-size:11px;color:var(--text-2);}
+
+  /* ===== Cards ===== */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:20px 22px;transition:background-color .3s var(--ease);}
+  .card .label{margin-bottom:10px;display:block;}
+  .card .value{font-family:var(--f-display);font-weight:800;letter-spacing:-.035em;font-size:34px;line-height:1;font-variant-numeric:tabular-nums;}
+  .card .value .u{font-family:var(--f-sans);font-weight:400;letter-spacing:0;color:var(--text-2);}
+  .card .value.warn{color:var(--st-low-fg);}
+  .card.hero{background:var(--blue);border-color:var(--blue);color:#FFFFFF;}
+  .card.hero .label{color:rgba(255,255,255,.8);}
+  .card.hero .value{color:#FFFFFF;}
+  .card .sub{color:var(--text-2);font-size:13px;margin-top:8px;}
+  .card.hero .sub{color:rgba(255,255,255,.8);}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;}
+  .grid.g3{grid-template-columns:repeat(3,1fr);}
+
+  /* Overview grid */
+  .ov{display:grid;grid-template-columns:1.1fr 1.2fr 1.1fr;gap:16px;margin-top:28px;align-items:stretch;}
+  .ov > *{min-width:0;}
+  .ov .col-left{display:flex;flex-direction:column;gap:16px;}
+  .ov .col-mid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-rows:1fr;gap:16px;}
+  .ov .col-mid .card{display:flex;flex-direction:column;justify-content:space-between;min-height:150px;}
+  .ov .col-mid .card .label{margin-bottom:24px;}
+  .ov .col-mid .card .value{font-size:36px;}
+  .avail .value{font-size:64px;}
+  .avail .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:20px;}
+  .tile{background:var(--fill);border-radius:var(--r-md);padding:12px 12px 14px;}
+  .tile .t-name{font-family:var(--f-mono);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;}
+  .tile .t-num{font-family:var(--f-display);font-weight:800;letter-spacing:-.035em;font-size:26px;margin:6px 0 8px;line-height:1;}
+  .tile .dots{display:flex;gap:10px;flex-wrap:wrap;font-family:var(--f-mono);font-size:10.5px;color:var(--text-2);letter-spacing:.04em;}
+  .tile .dots span{display:inline-flex;align-items:center;gap:5px;}
+  .dot{display:inline-block;width:11px;height:11px;border-radius:50%;flex-shrink:0;vertical-align:-1px;}
+  .dot.blue{background:#1338BE;border:1px solid #1338BE;}
+  .dot.white{background:var(--dot-white-bg);border:1.5px solid #1338BE;}
+  .progress{height:12px;border-radius:999px;background:var(--bar-track);overflow:hidden;margin:14px 0 10px;}
+  .progress > i{display:block;height:100%;background:var(--bar);border-radius:999px;}
+  .mini-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .mini .value{font-size:28px;}
+  .chart-card{display:flex;flex-direction:column;}
+  .chart-card .chart{flex:1;min-height:200px;margin-top:10px;}
+  .chart svg{width:100%;height:100%;display:block;overflow:visible;}
+  .chart .ax{font-family:var(--f-mono);font-size:10px;fill:var(--text-2);text-transform:uppercase;letter-spacing:.06em;}
+  .chart .bar{fill:var(--bar);}
+  .chart .grid-l{stroke:var(--line);stroke-width:1;}
+  .chart .num{font-family:var(--f-mono);font-size:10px;font-weight:600;fill:var(--text);}
+
+  /* ===== Buttons ===== */
+  button.primary,.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;border-radius:999px;padding:13px 22px;font-family:var(--f-mono);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;cursor:pointer;transition:background-color .2s var(--ease),transform .15s var(--ease);text-decoration:none;white-space:nowrap;}
+  button.primary,.btn.btn-blue{background:var(--blue);color:#FFFFFF;}
+  button.primary:hover,.btn.btn-blue:hover{background:var(--blue-dark);}
+  .btn.btn-grey{background:var(--fill);color:var(--text);}
+  .btn.btn-grey:hover{background:var(--line);}
+  button.primary:active,.btn:active{transform:scale(.98);}
+  button.primary:disabled{opacity:.6;cursor:default;}
+
+  /* ===== Chips, badges, status ===== */
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;padding:7px 14px;border-radius:999px;background:transparent;color:var(--text-2);border:1px solid var(--line);cursor:pointer;}
+  .chip.active{background:var(--chip-on-bg);color:var(--chip-on-fg);border-color:var(--chip-on-bd);}
+  .badge{display:inline-block;font-size:10.5px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap;}
+  .badge.in,.badge.paid{background:var(--st-in-bg);color:var(--st-in-fg);}
+  .badge.low,.badge.partial,.badge.pending{background:var(--st-low-bg);color:var(--st-low-fg);}
+  .badge.out{background:var(--st-out-bg);color:var(--st-out-fg);}
+  .badge.demo{background:transparent;color:var(--blue-text);border:1px solid var(--chip-on-bd);}
+  .badge.batch{background:var(--fill);color:var(--text-2);}
+
+  /* ===== Tables ===== */
+  table{width:100%;border-collapse:collapse;font-size:14px;}
+  th{text-align:left;font-weight:600;color:var(--text-2);font-size:11px;padding:12px 16px;background:var(--fill);white-space:nowrap;}
+  th:first-child{border-top-left-radius:var(--r-md);} th:last-child{border-top-right-radius:var(--r-md);}
+  td{padding:13px 16px;border-bottom:1px solid var(--line);white-space:nowrap;}
+  tbody tr:nth-child(even) td{background:var(--stripe);}
+  tr:last-child td{border-bottom:none;}
+  .tbl-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-card);background:var(--card);padding:6px;}
+  .tbl-scroll.pad{padding:4px 18px;}
+  .sku{font-size:11px;color:var(--text-2);}
+  .batch-head td,.batch-head:nth-child(even) td{background:var(--fill) !important;white-space:normal;padding:12px 16px;border-radius:0;}
+  .inv-table td:first-child{white-space:normal;min-width:170px;}
+  .batch-head .bh-title{font-family:var(--f-display);font-weight:800;letter-spacing:-.035em;font-size:16px;}
+  .batch-head .bh-sub{color:var(--text-2);font-size:13px;margin-top:3px;}
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
+  .card-head h3{margin:0;}
+  .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .mini-search{width:210px;padding:9px 14px;font-size:14px;border-radius:999px;}
+  .recent td.cust{font-weight:600;white-space:nowrap;}
+  .recent td.num{font-variant-numeric:tabular-nums;}
+
+  /* ===== Forms ===== */
+  form{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:1.75rem;max-width:760px;}
+  .field{margin-bottom:18px;}
+  .field label{display:block;font-family:var(--f-mono);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text-2);margin-bottom:8px;}
+  .field .hint{font-size:12.5px;color:var(--text-2);margin-top:6px;}
+  .field .hint a{color:var(--blue-text);font-weight:600;}
+  input,select,textarea{width:100%;padding:12px 16px;border:1px solid transparent;border-radius:var(--r-sm);font-size:16px;font-family:var(--f-sans);background:var(--fill);color:var(--text);transition:background-color .2s var(--ease),box-shadow .2s var(--ease);}
+  input:focus,select:focus{outline:none;box-shadow:0 0 0 3px var(--focus);border-color:var(--blue-text);}
+  input[readonly]{opacity:.75;}
+  select{appearance:none;-webkit-appearance:none;padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .error{color:var(--danger);font-size:13px;margin-top:6px;}
+  .empty{text-align:center;color:var(--text-3);padding:3rem 1rem;font-size:14px;}
+  .nothing{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:18px 22px;color:var(--text-2);}
+  .search-wrap{position:relative;margin:0 0 12px;max-width:560px;}
+  .search-wrap input{padding-right:46px;border-radius:999px;}
+  .search-clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:none;border-radius:50%;background:transparent;color:var(--text-2);cursor:pointer;font-size:22px;line-height:1;font-family:inherit;}
+  .search-clear:hover{background:var(--line);color:var(--text);}
+  .search-summary{font-size:13px;color:var(--text-2);margin:0 0 12px;}
+
+  /* ===== Activity rows (Sales, History) ===== */
+  .activity-item{display:flex;align-items:flex-start;gap:12px;padding:15px 0;border-bottom:1px solid var(--line);font-size:14px;}
+  .activity-item:last-child{border-bottom:none;}
+  .activity-item .avatar{width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-family:var(--f-mono);font-size:11px;font-weight:600;flex-shrink:0;}
+  .activity-item .activity-body{flex:1;min-width:0;}
+  .activity-item .meta{color:var(--text-3);font-size:10.5px;margin-top:4px;}
+  .btn-delete-trigger,.btn-edit-trigger{flex-shrink:0;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:transparent;border:none;color:var(--text-3);cursor:pointer;transition:background-color .2s var(--ease),color .2s var(--ease);}
+  .btn-delete-trigger svg{width:15px;height:15px;} .btn-edit-trigger svg{width:14px;height:14px;}
+  .btn-delete-trigger:hover{background:var(--st-out-bg);color:var(--st-out-fg);}
+  .btn-edit-trigger:hover{background:var(--fill);color:var(--blue-text);}
+  .item-actions{display:flex;align-items:center;gap:2px;flex-shrink:0;}
+  .delete-confirm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;}
+  .delete-confirm .pin-input{width:auto;flex:1;min-width:150px;padding:10px 14px;font-size:16px;}
+  .delete-confirm .error{width:100%;margin-top:2px;}
+  .btn-delete-confirm,.btn-editgate-confirm,.btn-edit-save{border:none;border-radius:999px;padding:10px 18px;font-family:var(--f-mono);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;cursor:pointer;transition:background-color .2s var(--ease),opacity .2s var(--ease);}
+  .btn-delete-confirm{background:var(--st-out-fg);color:#fff;}
+  [data-theme="dark"] .btn-delete-confirm{color:#1C1C1C;}
+  .btn-editgate-confirm,.btn-edit-save{background:var(--blue);color:#fff;}
+  .btn-editgate-confirm:hover,.btn-edit-save:hover{background:var(--blue-dark);}
+  .btn-delete-confirm:hover{opacity:.85;}
+  .btn-delete-confirm:disabled,.btn-edit-save:disabled{opacity:.6;cursor:default;}
+  .btn-delete-cancel,.btn-cancel-text{background:transparent;color:var(--text-2);border:none;padding:10px 8px;font-family:var(--f-mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em;cursor:pointer;}
+  .btn-delete-cancel:hover,.btn-cancel-text:hover{color:var(--text);}
+  .edit-form{margin-top:14px;padding:16px;border-radius:var(--r-md);background:var(--shell);border:1px solid var(--line);}
+  .edit-form .field{margin-bottom:12px;}
+
+  /* ===== Payouts ===== */
+  .payout-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px;}
+  .payout-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:22px;}
+  .payout-card .name{font-family:var(--f-display);font-weight:800;letter-spacing:-.035em;font-size:18px;}
+  .payout-card .role{font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--text-2);font-size:11px;margin:4px 0 14px;}
+  .payout-card .amt{font-family:var(--f-display);font-weight:800;letter-spacing:-.035em;font-size:34px;line-height:1;color:var(--blue-text);font-variant-numeric:tabular-nums;}
+  .payout-card .split{font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.04em;font-size:11px;color:var(--text-2);margin-top:12px;}
+
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0A0A0A;color:#fff;padding:11px 20px;border-radius:999px;font-family:var(--f-mono);font-size:12px;letter-spacing:.04em;opacity:0;pointer-events:none;transition:opacity .3s var(--ease);z-index:50;max-width:calc(100vw - 32px);text-align:center;}
+  .toast.show{opacity:1;}
+
+
+  /* ===== Proof of payment, remits ===== */
+  input[type="checkbox"]{width:auto;padding:0;margin:0 8px 0 0;accent-color:#1338BE;vertical-align:-2px;}
+  .vh{position:absolute !important;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;}
+  .remember{display:flex;align-items:center;font-family:var(--f-mono);font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-2);margin-top:10px;cursor:pointer;}
+  .pay-box{border:1px dashed var(--line);border-radius:var(--r-md);padding:16px 16px 4px;margin-bottom:18px;background:var(--shell);}
+  .pay-title{font-family:var(--f-display);font-weight:800;letter-spacing:-.035em;font-size:17px;margin-bottom:12px;}
+  .pick-btns{display:flex;gap:10px;flex-wrap:wrap;}
+  .pick-btns .btn{flex:1 1 150px;}
+  .help-link{display:inline-block;margin-top:10px;font-size:13px;color:var(--blue-text);font-weight:600;}
+  .help-box{background:var(--card);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 14px 10px 8px;margin-top:8px;font-size:13px;color:var(--text-2);}
+  .help-box ol{margin:0;padding-left:22px;} .help-box li{margin:6px 0;}
+  .proof-prev img{display:block;max-width:100%;max-height:260px;border-radius:var(--r-sm);margin-top:12px;border:1px solid var(--line);}
+  .prev-row{display:flex;align-items:center;justify-content:space-between;margin-top:6px;}
+  .proof-chip{padding:3px 10px;font-size:10.5px;vertical-align:middle;}
+  .trail{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);}
+  .pm-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;}
+  .pm-v{font-family:var(--f-display);font-weight:800;letter-spacing:-.035em;font-size:20px;}
+  .tick{display:flex;align-items:flex-start;gap:6px;padding:10px 12px;border-radius:var(--r-sm);background:var(--fill);margin-bottom:8px;font-size:14px;cursor:pointer;}
+  .tick input{margin-top:4px;}
+  .proof-modal{position:fixed;inset:0;background:rgba(10,10,10,.7);z-index:60;align-items:center;justify-content:center;padding:16px;}
+  .pm-card{background:var(--card);border-radius:var(--r-card);padding:16px;max-width:560px;width:100%;max-height:92vh;overflow:auto;}
+  .pm-card img{display:block;width:100%;border-radius:var(--r-sm);margin-top:8px;}
+
+  /* ===== Responsive ===== */
+  @media (max-width:1100px){
+    .ov{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+    .ov .col-chart{grid-column:1 / -1;}
+    .payout-grid{grid-template-columns:1fr;}
+  }
+  @media (max-width:820px){
+    .topbar{justify-content:space-between;}
+    nav#tabs{order:3;width:100%;margin:0;}
+    .ov{grid-template-columns:minmax(0,1fr);}
+    .grid.g3{grid-template-columns:minmax(0,1fr);}
+  }
+  @media (max-width:700px){
+    .rail{display:none;}
+    .rail-top{display:flex;}
+    .frame{padding:10px 10px 32px;}
+    .wrap{padding:16px 14px 28px;border-radius:28px;}
+    .greet h1{font-size:30px;}
+    .avail .value{font-size:52px;}
+    .tiles{grid-template-columns:1fr 1fr 1fr;}
+    .topbar .who{flex:1 1 auto;justify-content:flex-end;min-width:0;}
+    .user-pill{min-width:0;}
+    .user-pill select{max-width:120px;}
+    .mini-search{width:100%;}
+    .ov .col-mid .card .value{font-size:clamp(20px,5.6vw,36px);}
+    .ov .col-mid .card{min-height:120px;}
+    .mini-row .card .value{font-size:26px;}
+    .row2{grid-template-columns:1fr;}
+    form{padding:1.25rem;}
+  }
+  @media (max-width:430px){
+    .logo-chip{padding:10px 12px;} .logo-chip img{height:18px;}
+    .card{padding:16px;} .card .value{font-size:28px;}
+    .tile .t-num{font-size:22px;}
+    .user-pill .who-label{display:none;}
+    .topbar .who{flex:1 1 100%;}
+    .topbar .who .user-pill{flex:1 1 auto;}
+    .user-pill select{max-width:none;width:100%;}
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+  <aside class="rail" aria-label="Appearance">
+    <button id="themeToggle" class="theme-toggle" type="button" title="Switch light or dark" aria-label="Switch light or dark"></button>
+  </aside>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="logo-chip"><img src="teamhonolulu_L1-equal_solid_white_transparent.png" alt="Team Honolulu"></div>
+      <nav id="tabs"></nav>
+      <div class="who">
+        <button id="lockBtn" class="chip" type="button" style="display:none;" title="Forget the PIN on this device">Lock</button>
+        <button id="themeToggleTop" class="theme-toggle rail-top" type="button" title="Switch light or dark" aria-label="Switch light or dark"></button>
+        <div class="user-pill">
+          <div class="av" id="whoAvatar">?</div>
+          <div class="who-text"><span class="who-label" id="whoLabel">You are</span><select id="whoSelect" aria-label="You are"></select></div>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+        </div>
+      </div>
+    </div>
+    <main id="main"></main>
+  </div>
+</div>
+<div class="proof-modal" id="proofModal" style="display:none;"><div class="pm-card"><button type="button" class="btn-cancel-text" id="pmClose" style="float:right;">Close</button><div class="pm-body"></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+<script>
+// =====================================================================================================
+//  INVENTORY QUANTITIES  —  the ONLY numbers you need to edit when shipments arrive
+// =====================================================================================================
+//  ordered  = quantity on the purchase order
+//  received = quantity that has ACTUALLY ARRIVED   <-- change this when a shipment lands
+//  demo     = demo units kept in the shop, NOT for sale (they stay counted in "received")
+//  note     = optional short text shown under the paddle on the Inventory tab
+//  Everything on screen (Overview, Inventory, Log a sale, Edit) is calculated from these numbers.
+//  A paddle whose received is below ordered is listed under "On the way" and can't be sold yet.
+//  Partly arrived? Enter the number that has arrived (e.g. received:3) — the rest stays "On the way".
+// LANDED COST PER PADDLE, BY BATCH  (PHP, per paddle to sell, freight and demo cost already inside)
+// PROVISIONAL = the final freight / 3PL bill is not in yet. Change the number here and nowhere else.
+// Note: profit is calculated from this block, so changing a batch's cost also re-prices sales already logged from that batch.
+const LANDED_COST = {
+  1: {cost: 7992.18, provisional: false},  // #HPC102340  final
+  2: {cost: 7492.66, provisional: true },  // #HPC107629  PROVISIONAL
+  3: {cost: 8317.41, provisional: true },  // #HPC114742  PROVISIONAL (3PL invoice pending, part of shipping to be refunded)
+  4: {cost: 8199.73, provisional: true },  // #HPC122086  PROVISIONAL
+};
+const QTY = {
+  // ---- Batch 1 · #HPC102340 — all 100 received ----
+  "J6CR-WHT":         {ordered:30, received:30, demo:2},
+  "J6CR-BLU":         {ordered:30, received:30, demo:1},
+  "J3CR-BLU":         {ordered:5,  received:5,  demo:1},
+  "J3CR-WHT":         {ordered:5,  received:5,  demo:2},
+  "J2CR-BLU-EXT":     {ordered:3,  received:3,  demo:0},
+  "J2CR-WHT-EXT":     {ordered:3,  received:3,  demo:1, note:"Opened from stock, not part of the original 9"},
+  "J2CR-BLU-ORIG":    {ordered:12, received:12, demo:1},
+  "J2CR-WHT-ORIG":    {ordered:12, received:12, demo:2},
+  // ---- Batch 2 · #HPC107629 — all 100 received ----
+  "J2CR-WHT-ORIG-B2": {ordered:20, received:20, demo:0},
+  "J2CR-BLU-ORIG-B2": {ordered:21, received:21, demo:0},
+  "J2CR-WHT-EXT-B2":  {ordered:7,  received:7,  demo:0},
+  "J2CR-BLU-EXT-B2":  {ordered:7,  received:7,  demo:0},
+  "J3CR-WHT-B2":      {ordered:3,  received:3,  demo:0},
+  "J3CR-BLU-B2":      {ordered:2,  received:2,  demo:0},
+  "J6CR-BLU-B2":      {ordered:20, received:20, demo:0},
+  "J6CR-WHT-B2":      {ordered:20, received:20, demo:0},
+  // ---- Batch 3 · #HPC114742 (ordered Oct 20, 2026) — J6CR M105, partly arrived: 30 of 57 ----
+  "J6CRM105-BLU-B3":       {ordered:28, received:15, demo:1},   // 13 more on the way
+  "J6CRM105-WHT-B3":       {ordered:29, received:15, demo:2},   // 14 more on the way
+  // ---- Batch 4 · #HPC122086 (ordered Dec 4, 2026) — 50 of 74 received ----
+  "J6CR-WHT-B4":           {ordered:10, received:10, demo:0},
+  "J2CRM105-WHT-ORIG-B4":  {ordered:7,  received:7,  demo:0},
+  "J2CRM105-WHT-EXT-B4":   {ordered:7,  received:7,  demo:0},
+  "J2CRM105-BLU-ORIG-B4":  {ordered:7,  received:7,  demo:0},
+  "J2CRM105-BLU-EXT-B4":   {ordered:7,  received:7,  demo:0},
+  "J3CRM105-WHT-B4":       {ordered:6,  received:6,  demo:0},
+  "J3CRM105-BLU-B4":       {ordered:6,  received:6,  demo:0},
+  "J2FCV2-WHT-ORIG-B4":    {ordered:12, received:0,  demo:0},   // on the way: set received to 12 when it lands
+  "J2FCV2-BLU-ORIG-B4":    {ordered:12, received:0,  demo:0},   // on the way: set received to 12 when it lands
+};
+// Shipment details shown under "On the way", by batch number. Nothing is on the way now. Add a line like  3: "carrier + tracking number"
+// when the next batch ships, and remove it once that batch has fully arrived.
+const SHIPMENTS = { };
+// =====================================================================================================
+
+const SUPABASE_URL = "https://kjutwwgrrslgyvrskprk.supabase.co";
+const SUPABASE_KEY = "sb_publishable_WQZ28cxIrxAKRdn8CWUQ5Q_5H4XOYMR";
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const PARTNERS = ["Iñaki Arellano","Francis Cancio","Juancho Sy / Javi Cojuangco"];
+// INVENTORY ROWS — one per paddle per batch. Quantities (ordered / received / demo) are NOT here:
+// they live in the QTY block at the very top of this script.
+//   batch    = 1, 2, ... — sales use the lowest batch that still has sellable stock first
+//   group    = the same physical paddle across batches (a new batch's rows reuse the group of the matching older row)
+//   Available to sell = received - demo - sold
+// landedCost already includes freight (and, for Batch 1, absorbed demo cost), so
+// freight is never deducted again anywhere.
+const SKUS = [
+  // Landed cost and the provisional flag come from the LANDED_COST block at the top of this script.
+  // Batch 1 — Order #HPC102340. All 100 received. Landed cost: 727,288.49 net / 91 sellable = 7,992.18.
+  // 10 of the 100 are demo units (not for sale), recorded in the QTY block at the top: the original 9 permanent demos plus
+  // 1 J2CR White Extended opened from sellable stock. They stay in `received` but are excluded from Available to sell.
+  {code:"J6CR-WHT", batch:1, group:"J6CR-WHT", name:"J6CR — White", color:"White", model:"J6CR", order:"HPC102340"},
+  {code:"J6CR-BLU", batch:1, group:"J6CR-BLU", name:"J6CR — Blue", color:"Blue", model:"J6CR", order:"HPC102340"},
+  {code:"J3CR-BLU", batch:1, group:"J3CR-BLU", name:"J3CR — Blue", color:"Blue", model:"J3CR", order:"HPC102340"},
+  {code:"J3CR-WHT", batch:1, group:"J3CR-WHT", name:"J3CR — White", color:"White", model:"J3CR", order:"HPC102340"},
+  {code:"J2CR-BLU-EXT", batch:1, group:"J2CR-BLU-EXT", name:"J2CR Ext — Blue", color:"Blue", model:"J2CR (Extended)", order:"HPC102340"},
+  {code:"J2CR-WHT-EXT", batch:1, group:"J2CR-WHT-EXT", name:"J2CR Ext — White", color:"White", model:"J2CR (Extended)", order:"HPC102340"},
+  {code:"J2CR-BLU-ORIG", batch:1, group:"J2CR-BLU-ORIG", name:"J2CR — Blue", color:"Blue", model:"J2CR", order:"HPC102340"},
+  {code:"J2CR-WHT-ORIG", batch:1, group:"J2CR-WHT-ORIG", name:"J2CR — White", color:"White", model:"J2CR", order:"HPC102340"},
+  // Batch 2 — Order #HPC107629. All 100 have arrived. 749,265.51 so far / 100 = 7,492.66.
+  {code:"J2CR-WHT-ORIG-B2", batch:2, group:"J2CR-WHT-ORIG", name:"J2CR — White", color:"White", model:"J2CR (5.5\" handle)", order:"HPC107629"},
+  {code:"J2CR-BLU-ORIG-B2", batch:2, group:"J2CR-BLU-ORIG", name:"J2CR — Blue", color:"Blue", model:"J2CR (5.5\" handle)", order:"HPC107629"},
+  {code:"J2CR-WHT-EXT-B2", batch:2, group:"J2CR-WHT-EXT", name:"J2CR Ext — White", color:"White", model:"J2CR (Extended, 6\" handle)", order:"HPC107629"},
+  {code:"J2CR-BLU-EXT-B2", batch:2, group:"J2CR-BLU-EXT", name:"J2CR Ext — Blue", color:"Blue", model:"J2CR (Extended, 6\" handle)", order:"HPC107629"},
+  {code:"J3CR-WHT-B2", batch:2, group:"J3CR-WHT", name:"J3CR — White", color:"White", model:"J3CR", order:"HPC107629"},
+  {code:"J3CR-BLU-B2", batch:2, group:"J3CR-BLU", name:"J3CR — Blue", color:"Blue", model:"J3CR", order:"HPC107629"},
+  {code:"J6CR-BLU-B2", batch:2, group:"J6CR-BLU", name:"J6CR — Blue", color:"Blue", model:"J6CR", order:"HPC107629"},
+  {code:"J6CR-WHT-B2", batch:2, group:"J6CR-WHT", name:"J6CR — White", color:"White", model:"J6CR", order:"HPC107629"},
+  // Batch 3 — Order #HPC114742. J6CR M105 (separate product from J6CR). 449,140 / 54 to sell = 8,317.41.
+  {code:"J6CRM105-BLU-B3", batch:3, group:"J6CRM105-BLU", name:"J6CR M105 — Blue", color:"Blue", model:"J6CR M105", order:"HPC114742"},
+  {code:"J6CRM105-WHT-B3", batch:3, group:"J6CRM105-WHT", name:"J6CR M105 — White", color:"White", model:"J6CR M105", order:"HPC114742"},
+  // Batch 4 — Order #HPC122086. 606,780 / 74 = 8,199.73 for every Batch 4 paddle. J6CR White is the standard J6CR.
+  {code:"J6CR-WHT-B4", batch:4, group:"J6CR-WHT", name:"J6CR — White", color:"White", model:"J6CR", order:"HPC122086"},
+  {code:"J2CRM105-WHT-ORIG-B4", batch:4, group:"J2CRM105-WHT-ORIG", name:"J2CR M105 — White", color:"White", model:"J2CR M105 (5.5\" handle)", order:"HPC122086"},
+  {code:"J2CRM105-WHT-EXT-B4", batch:4, group:"J2CRM105-WHT-EXT", name:"J2CR M105 Ext — White", color:"White", model:"J2CR M105 (Extended, 6\" handle)", order:"HPC122086"},
+  {code:"J2CRM105-BLU-ORIG-B4", batch:4, group:"J2CRM105-BLU-ORIG", name:"J2CR M105 — Blue", color:"Blue", model:"J2CR M105 (5.5\" handle)", order:"HPC122086"},
+  {code:"J2CRM105-BLU-EXT-B4", batch:4, group:"J2CRM105-BLU-EXT", name:"J2CR M105 Ext — Blue", color:"Blue", model:"J2CR M105 (Extended, 6\" handle)", order:"HPC122086"},
+  {code:"J3CRM105-WHT-B4", batch:4, group:"J3CRM105-WHT", name:"J3CR M105 — White", color:"White", model:"J3CR M105", order:"HPC122086"},
+  {code:"J3CRM105-BLU-B4", batch:4, group:"J3CRM105-BLU", name:"J3CR M105 — Blue", color:"Blue", model:"J3CR M105", order:"HPC122086"},
+  {code:"J2FCV2-WHT-ORIG-B4", batch:4, group:"J2FCV2-WHT-ORIG", name:"J2FC+ V2 — White", color:"White", model:"J2FC+ V2", order:"HPC122086"},
+  {code:"J2FCV2-BLU-ORIG-B4", batch:4, group:"J2FCV2-BLU-ORIG", name:"J2FC+ V2 — Blue", color:"Blue", model:"J2FC+ V2", order:"HPC122086"},
+];
+// Merge the quantities from the QTY block (top of this script) into each inventory row.
+SKUS.forEach(s => {
+  const q = QTY[s.code];
+  if(!q) console.warn('Inventory: no quantities in QTY for', s.code);
+  Object.assign(s, {ordered:0, received:0, demo:0}, q || {});
+  s.landedCost = LANDED_COST[s.batch].cost;
+  s.provisional = LANDED_COST[s.batch].provisional;
+  if(s.received > s.ordered) console.warn('Inventory: received is more than ordered for', s.code);
+  if(s.demo > s.received) console.warn('Inventory: demo is more than received for', s.code);
+});
+
+// Price tiers on Log a sale. "cost" (At landed cost) and "custom" have no fixed price here:
+// cost reads the selected paddle's landed cost; custom is typed in.
+const PRICE = {standard:12500, volume:11500, ff:11500};
+const VOLUME_MIN_QTY = 5;
+// Saved to sales.price_tier. Human-readable so it reads well in the Supabase table too.
+const TIER_LABELS = {standard:"Standard", volume:"Volume", ff:"Friends & family", cost:"At landed cost", custom:"Custom"};
+const TIER_KEY_BY_LABEL = Object.fromEntries(Object.entries(TIER_LABELS).map(([k,v])=>[v,k]));
+const AMB_TIERS = [{min:1,max:5,rate:500},{min:6,max:10,rate:650},{min:11,max:Infinity,rate:800}];
+
+let state = {inventory: SKUS.map(s=>({...s, sold:0})), sales: [], history: []};
+let currentUser = null;
+let activeTab = "overview";
+const REMITS_ON = false;   // Remits tab removed (Nov 9, 2026): proof of payment is uploaded on each sale in Log a sale.
+let salesSearch = '';   // what is typed in the Sales search box (kept when the list re-renders)
+
+// Explicit column list used for every select() against `sales` — anywhere a
+// row comes back to the client (initial load, or the row returned by an
+// insert/update/delete). access_code (the PIN) is deliberately excluded: the
+// PIN should only ever travel FROM the client TO Supabase, never be read back.
+const SALE_COLUMNS_BASE = 'id,date,sku_code,paddle_name,qty,unit_price,total,customer,channel,sold_by,status,amount_paid,price_tier,created_at';
+const SALE_COLUMNS_FULL = SALE_COLUMNS_BASE + ',payment_method,payment_ref,proof_path,paid_to,received_by,proof_at';
+let SALE_COLUMNS = SALE_COLUMNS_FULL;
+// If the SQL for proof of payment has not been run yet, the new columns don't exist. Then the app falls back to the old
+// columns and hides the proof features, instead of breaking.
+let proofReady = true;
+async function fetchSalesRows(){
+  let r = await supabaseClient.from('sales').select(SALE_COLUMNS).order('created_at', { ascending: true });
+  if(r.error && SALE_COLUMNS !== SALE_COLUMNS_BASE && /42703|column|does not exist/i.test((r.error.code || '') + ' ' + (r.error.message || ''))){
+    SALE_COLUMNS = SALE_COLUMNS_BASE; proofReady = false;
+    r = await supabaseClient.from('sales').select(SALE_COLUMNS).order('created_at', { ascending: true });
+  }
+  if(r.error) throw r.error;
+  return r.data || [];
+}
+
+function fmt(n){ return "₱" + Math.round(n).toLocaleString(); }
+// Two-decimal peso format, for landed cost (e.g. ₱7,992.18) where whole pesos would hide the cents.
+function fmtPrecise(n){ return "₱" + Number(n).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}); }
+// Units a partner can actually sell from an inventory row: arrived, minus demo units, minus already sold.
+function availableQty(s){ return s.received - (s.demo || 0) - s.sold; }
+function round2(n){ return Math.round(n * 100) / 100; }
+// ---- Peso display ----------------------------------------------------------------------------------
+// Every peso sign shown on screen sits in <span class="peso"> so the display fonts never draw it (system sans instead).
+// money() / moneyPrecise() return HTML for use in templates. fmt() / fmtPrecise() / fmtMoney() stay plain text for
+// <option> labels, which can't hold markup. pz() wraps any peso sign in an already-built HTML string.
+const PESO_SPAN = '<span class="peso">₱</span>';
+function money(n){ return PESO_SPAN + Math.round(n).toLocaleString(); }
+function moneyPrecise(n){ return PESO_SPAN + Number(n).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function pz(s){ return String(s).replace(/₱/g, PESO_SPAN); }
+// ---- Brand names, colour dots, greeting --------------------------------------------------------------
+// Short model name from the SKU code. M105 paddles are separate products, so they keep "M105" in the name.
+function modelKey(r){
+  const k = r.code.split('-')[0];
+  return k === 'J2FCV2' ? 'J2FC+ V2' : k.replace(/M105$/, ' M105');
+}
+function brandModel(r){
+  const model = modelKey(r);
+  if(model === 'J2CR M105') return r.code.includes('-EXT') ? 'J2CR M105 Extended 6"' : 'J2CR M105 Original 5.5"';
+  if(model === 'J6CR M105') return 'J6CR M105 (Elongated)';
+  if(model === 'J2FC+ V2') return 'J2FC+ V2 Original';
+  if(model === 'J2CR') return r.code.includes('-EXT') ? 'J2CR Extended Handle (Hybrid)' : 'J2CR';
+  if(model === 'J6CR') return 'J6CR (Elongated)';
+  return model;
+}
+function dotHtml(color){ return `<span class="dot ${color === 'Blue' ? 'blue' : 'white'}" role="img" aria-label="${esc(color)}"></span>`; }
+function paddleHtml(r){ return `${dotHtml(r.color)} ${esc(brandModel(r))} · ${esc(r.color)}`; }
+function greetingHtml(){
+  const h = new Date().getHours();
+  const part = h < 12 ? 'morning' : (h < 18 ? 'afternoon' : 'evening');
+  let title;
+  if(!currentUser) title = 'Welcome to Team Honolulu';
+  else if(currentUser === 'Juancho Sy / Javi Cojuangco') title = `Good ${part}, Juancho and Javi`;
+  else title = `Good ${part}, ${esc(currentUser.split(' ')[0])}`;
+  return `<div class="greet"><h1>${title}</h1><p>Stay on top of stock, sales and payouts.</p></div>`;
+}
+// Whole pesos when the amount is whole, two decimals when it has cents (₱12,500 vs ₱7,992.18).
+function fmtMoney(n){ return Number.isInteger(+n) ? fmt(n) : fmtPrecise(n); }
+// Escapes text going into an HTML attribute/element so a name with quotes or < can't break the form.
+function esc(v){ return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+// ---- First-batch-first allocation ----------------------------------------------------------------
+// A "group" is one physical paddle (model + color + handle) that may exist in several batches.
+// Partners pick a group; the app assigns each sale to the OLDEST RECEIVED batch that still has
+// sellable stock (demo units and not-yet-received paddles are never used), moving to the next batch
+// only when the older one hits 0, and splitting a sale across batches when it must.
+const GROUPS = [...new Set(SKUS.map(s => s.group))];
+function groupName(g){ const r = SKUS.find(x => x.group === g); return r ? `${brandModel(r)} — ${r.color}` : g; }
+function groupOfCode(code){ const r = SKUS.find(x => x.code === code); return r ? r.group : code; }
+// Plain-language paddle name built from the data: "J2CR White Extended", "J2CR Blue Original", "J6CR White".
+function plainName(r){
+  const model = modelKey(r);
+  const variant = r.code.includes('-EXT') ? ' Extended' : (r.code.includes('-ORIG') ? ' Original' : '');
+  return `${model} ${r.color}${variant}`;
+}
+function batchNumbers(){ return [...new Set(SKUS.map(x => x.batch))].sort((a,b) => a - b); }
+// Lower-cases and strips accents so a search for "tina" finds "Tiña".
+function normText(v){ return String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+// Rows of a group that have actually arrived, oldest batch first.
+function groupRows(g){ return state.inventory.filter(r => r.group === g && r.received > 0).sort((a,b) => a.batch - b.batch); }
+// Sellable units in one row. `credit` ({rowCode: units}) adds back units an edited sale already holds.
+function stockOf(r, credit){ return availableQty(r) + ((credit && credit[r.code]) || 0); }
+function groupStock(g, credit){ return groupRows(g).reduce((a,r) => a + Math.max(0, stockOf(r, credit)), 0); }
+// The batch the next unit would come from (falls back to the oldest received batch when all are sold out).
+function firstInLineRow(g, credit){ const rows = groupRows(g); return rows.find(r => stockOf(r, credit) > 0) || rows[0]; }
+// Splits `qty` across a group's batches, oldest first. Returns {parts:[{row,qty}], short} (short = units that couldn't be covered).
+function allocateFifo(g, qty, credit, skipCode){
+  const parts = []; let left = qty;
+  for(const r of groupRows(g)){
+    if(r.code === skipCode) continue;
+    const cap = Math.max(0, stockOf(r, credit));
+    if(cap <= 0) continue;
+    const take = Math.min(cap, left);
+    parts.push({row: r, qty: take}); left -= take;
+    if(left <= 0) break;
+  }
+  return {parts, short: left};
+}
+// Plan for saving an edit. Same paddle: the sale stays in its own batch (existing sales aren't re-assigned) up to
+// what that batch can hold (its own units count as available), and only the overflow goes to other batches.
+// Changed paddle: the assignment is re-run from scratch for the new paddle.
+function planEdit(sale, g, qty){
+  const cur = state.inventory.find(r => r.code === sale.skuCode);
+  if(cur && cur.group === g){
+    const mainQty = Math.min(qty, Math.max(0, stockOf(cur, {[cur.code]: sale.qty})));
+    let extras = [], short = qty - mainQty;
+    if(short > 0){ const a = allocateFifo(g, short, null, cur.code); extras = a.parts; short = a.short; }
+    if(mainQty > 0) return {main: {row: cur, qty: mainQty}, extras, short};
+    return {main: extras[0] || null, extras: extras.slice(1), short};
+  }
+  const a = allocateFifo(g, qty, null);
+  return {main: a.parts[0] || null, extras: a.parts.slice(1), short: a.short};
+}
+function describeParts(parts){ return parts.map(p => `${p.qty} from Batch ${p.row.batch} (#${p.row.order})`).join(', '); }
+// Re-reads sales from the database so stock is current before assigning batches (another partner may have sold since this page loaded).
+async function refreshSalesFromDb(){
+  state.sales = (await fetchSalesRows()).map(rowToSale);
+  recomputeInventory();
+}
+function paddleLabel(code, fallbackName){
+  const r = SKUS.find(x=>x.code === code);
+  return r ? `${r.name} (#${r.order})` : (fallbackName || code || '');
+}
+// Lists what differs between two sale snapshots (shape of rowToSale), old → new. Used to build the
+// "what changed" lines in History, and to refuse a save when nothing actually changed.
+function diffSale(a, b){
+  const out = [];
+  const add = (label, from, to)=> out.push({label, from, to});
+  if(a.skuCode !== b.skuCode) add('Paddle', paddleLabel(a.skuCode, a.skuName), paddleLabel(b.skuCode, b.skuName));
+  if(+a.qty !== +b.qty) add('Quantity', a.qty, b.qty);
+  if(round2(+a.unitPrice) !== round2(+b.unitPrice)) add('Unit price', fmtMoney(a.unitPrice), fmtMoney(b.unitPrice));
+  if((a.priceTier || '') !== (b.priceTier || '')) add('Price tier', a.priceTier || 'none', b.priceTier || 'none');
+  if((a.customer || '') !== (b.customer || '')) add('Customer', a.customer || 'none', b.customer || 'none');
+  if((a.channel || '') !== (b.channel || '')) add('Channel', a.channel || 'none', b.channel || 'none');
+  if((a.soldBy || '') !== (b.soldBy || '')) add('Sold by', a.soldBy || 'none', b.soldBy || 'none');
+  if((a.status || '') !== (b.status || '')) add('Payment status', a.status || 'none', b.status || 'none');
+  if(round2(+a.paid || 0) !== round2(+b.paid || 0)) add('Amount paid', fmtMoney(a.paid || 0), fmtMoney(b.paid || 0));
+  if((a.paymentMethod || '') !== (b.paymentMethod || '')) add('Payment method', a.paymentMethod || 'none', b.paymentMethod || 'none');
+  if(baseRef(a.paymentRef) !== baseRef(b.paymentRef)) add('Reference', baseRef(a.paymentRef) || 'none', baseRef(b.paymentRef) || 'none');
+  if((a.paidTo || '') !== (b.paidTo || '')) add('Paid to', a.paidTo || 'none', b.paidTo || 'none');
+  if((a.receivedBy || '') !== (b.receivedBy || '')) add('Received by', a.receivedBy || 'none', b.receivedBy || 'none');
+  if((a.proofPath || '') !== (b.proofPath || '')) add('Proof image', a.proofPath ? 'on file' : 'none', b.proofPath ? 'updated' : 'removed');
+  return out;
+}
+function today(){ return new Date().toISOString().slice(0,10); }
+
+const TRASH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6M14 11v6"></path></svg>';
+const EDIT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
+
+const SUN_ICON ='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg>';
+const MOON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+
+function getPreferredTheme(){
+  try{
+    const saved = localStorage.getItem('hpp_theme');
+    if(saved === 'light' || saved === 'dark') return saved;
+  }catch(e){}
+  return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+}
+function applyTheme(theme){
+  document.documentElement.setAttribute('data-theme', theme);
+  document.querySelectorAll('.theme-toggle').forEach(btn => { btn.innerHTML = theme === 'dark' ? SUN_ICON : MOON_ICON; });
+  const tc = document.querySelector('meta[name="theme-color"]'); if(tc) tc.setAttribute('content', '#1338BE');
+}
+function toggleTheme(){
+  const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  const next = current === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  try{ localStorage.setItem('hpp_theme', next); }catch(e){}
+}
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+function rowToSale(row){
+  return {
+    id: row.id, date: row.date, skuCode: row.sku_code, skuName: row.paddle_name,
+    qty: row.qty, unitPrice: row.unit_price, total: row.total, customer: row.customer,
+    channel: row.channel, soldBy: row.sold_by, status: row.status, paid: row.amount_paid,
+    priceTier: row.price_tier || '',
+    createdAt: row.created_at,
+    paymentMethod: row.payment_method || '', paymentRef: row.payment_ref || '', proofPath: row.proof_path || '',
+    paidTo: row.paid_to || '', receivedBy: row.received_by || '', proofAt: row.proof_at || null
+  };
+}
+
+function rowToAudit(row){
+  return {
+    id: row.id, action: row.action, saleId: row.sale_id, skuCode: row.sku_code, skuName: row.paddle_name,
+    qty: row.qty, unitPrice: row.unit_price, total: row.total, customer: row.customer,
+    channel: row.channel, soldBy: row.sold_by, status: row.status, paid: row.amount_paid,
+    changedBy: row.changed_by, changedAt: row.changed_at,
+    previousValues: row.previous_values, newValues: row.new_values
+  };
+}
+
+function recomputeInventory(){
+  state.inventory = SKUS.map(s=>({...s, sold:0}));
+  state.sales.forEach(sale=>{
+    const inv = state.inventory.find(i=>i.code===sale.skuCode);
+    if(inv) inv.sold += sale.qty;
+  });
+}
+
+// Records a delete/edit into the sales_audit table (powers the History tab).
+// Best-effort: if this fails, the underlying delete/edit itself already
+// succeeded, so we don't want to block or roll that back over a logging issue.
+async function logAudit(action, saleSnapshot, extra){
+  extra = extra || {};
+  try{
+    await supabaseClient.from('sales_audit').insert([{
+      action,
+      sale_id: saleSnapshot.id,
+      sku_code: saleSnapshot.skuCode,
+      paddle_name: saleSnapshot.skuName,
+      qty: saleSnapshot.qty,
+      unit_price: saleSnapshot.unitPrice,
+      total: saleSnapshot.total,
+      customer: saleSnapshot.customer,
+      channel: saleSnapshot.channel,
+      sold_by: saleSnapshot.soldBy,
+      status: saleSnapshot.status,
+      amount_paid: saleSnapshot.paid,
+      changed_by: currentUser || 'Unknown',
+      previous_values: extra.previous || null,
+      new_values: extra.next || null
+    }]);
+  }catch(e){ /* logging failure shouldn't surface to the user */ }
+}
+
+// Deletes require the same access PIN as inserts. The PIN is sent as a request
+// header (not a column filter) and checked by a Supabase RLS policy on DELETE
+// against each row's stored access_code — see the SQL note shipped alongside
+// this file. Returns true only if a row was actually deleted.
+async function deleteSale(id, pin){
+  try{
+    const pinClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+      global: { headers: { 'x-pin': pin } }
+    });
+    const { data, error } = await pinClient
+      .from('sales')
+      .delete()
+      .eq('id', id)
+      .select(SALE_COLUMNS);
+    if(error) return false;
+    if(!data || !data.length) return false; // RLS silently excluded the row — wrong PIN
+    const removed = rowToSale(data[0]);
+    state.sales = state.sales.filter(s => String(s.id) !== String(id));
+    recomputeInventory();
+    await logAudit('delete', removed, {});
+    if(!state.history) state.history = [];
+    state.history.unshift({
+      id: 'local-' + Date.now(), action: 'delete', saleId: removed.id,
+      skuCode: removed.skuCode, skuName: removed.skuName, qty: removed.qty,
+      unitPrice: removed.unitPrice, total: removed.total, customer: removed.customer,
+      channel: removed.channel, soldBy: removed.soldBy, status: removed.status,
+      paid: removed.paid, changedBy: currentUser || 'Unknown', changedAt: new Date().toISOString(),
+      previousValues: null, newValues: null
+    });
+    return true;
+  }catch(e){ return false; }
+}
+
+// Edits require the same access PIN, checked via the UPDATE RLS policy the
+// same way deletes are. `changes` is a plain object of snake_case columns.
+// opts.extraInserts: overflow rows (no access_code) for units that had to move to another batch.
+// opts.auditNext: the merged "after" snapshot to record in History (includes any auto-split details).
+// Returns {ok:true}, {ok:false, reason:'pin'} for a rejected PIN, or
+// {ok:false, reason:'error', error} for anything else (network, database).
+async function updateSale(id, changes, pin, opts){
+  opts = opts || {};
+  let insertedRows = [];
+  const pinClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    global: { headers: { 'x-pin': pin } }
+  });
+  const classify = (error)=>{
+    const m = (error.message || '').toLowerCase();
+    return (error.code === '42501' || m.includes('row-level security') || m.includes('policy'))
+      ? {ok:false, reason:'pin'} : {ok:false, reason:'error', error};
+  };
+  // If the sale itself can't be updated after overflow rows were added, take those rows back out again.
+  const undoInserts = async ()=>{
+    if(!insertedRows.length) return;
+    try{ await pinClient.from('sales').delete().in('id', insertedRows.map(r => r.id)); }catch(e){}
+  };
+  try{
+    const existing = state.sales.find(s => String(s.id) === String(id));
+    const previousSnapshot = existing ? {...existing} : null;
+
+    // 1) Overflow rows first. The insert is PIN-protected too, so a wrong PIN stops here with nothing changed.
+    if(opts.extraInserts && opts.extraInserts.length){
+      const ins = await supabaseClient.from('sales')
+        .insert(opts.extraInserts.map(r => ({...r, access_code: pin})))
+        .select(SALE_COLUMNS);
+      if(ins.error) return classify(ins.error);
+      insertedRows = ins.data || [];
+    }
+
+    // 2) The sale itself.
+    const { data, error } = await pinClient
+      .from('sales')
+      .update(changes)
+      .eq('id', id)
+      .select(SALE_COLUMNS);
+    if(error){ await undoInserts(); return classify(error); }
+    if(!data || !data.length){
+      await undoInserts();
+      // With overflow rows the PIN was already accepted, so an empty result means the sale is gone, not a wrong PIN.
+      return insertedRows.length ? {ok:false, reason:'error', error:{message:'this sale no longer exists'}} : {ok:false, reason:'pin'};
+    }
+    const updated = rowToSale(data[0]);
+    const idx = state.sales.findIndex(s => String(s.id) === String(id));
+    if(idx !== -1) state.sales[idx] = updated; else state.sales.push(updated);
+    insertedRows.forEach(r => state.sales.push(rowToSale(r)));
+    recomputeInventory();
+
+    const snap = opts.auditNext || updated;   // merged totals when the sale was split
+    await logAudit('edit', snap, { previous: previousSnapshot, next: snap });
+    if(!state.history) state.history = [];
+    state.history.unshift({
+      id: 'local-' + Date.now(), action: 'edit', saleId: updated.id,
+      skuCode: snap.skuCode, skuName: snap.skuName, qty: snap.qty,
+      unitPrice: snap.unitPrice, total: snap.total, customer: snap.customer,
+      channel: snap.channel, soldBy: snap.soldBy, status: snap.status,
+      paid: snap.paid, changedBy: currentUser || 'Unknown', changedAt: new Date().toISOString(),
+      previousValues: previousSnapshot, newValues: snap
+    });
+    return {ok:true};
+  }catch(e){ await undoInserts(); return {ok:false, reason:'error', error:e}; }
+}
+
+async function loadData(){
+  try{
+    state.sales = (await fetchSalesRows()).map(rowToSale);
+  }catch(e){ showToast("Couldn't load sales data"); }
+  recomputeInventory();
+  try{
+    const { data, error } = await supabaseClient
+      .from('sales_audit')
+      .select('id,action,sale_id,sku_code,paddle_name,qty,unit_price,total,customer,channel,sold_by,status,amount_paid,changed_by,changed_at,previous_values,new_values')
+      .order('changed_at', { ascending: true });
+    if(error) throw error;
+    state.history = (data || []).map(rowToAudit);
+  }catch(e){ state.history = state.history || []; }
+  await loadRemits();
+  try{
+    const saved = localStorage.getItem('hpp_identity');
+    if(saved) currentUser = saved;
+  }catch(e){ /* not set yet */ }
+}
+async function saveIdentity(name){
+  currentUser = name;
+  try{ localStorage.setItem('hpp_identity', name); }catch(e){}
+}
+
+function initials(name){
+  return name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase();
+}
+
+// Turns a Supabase/network error from the Log a Sale submit into a specific,
+// actionable message instead of one generic string — so a wrong PIN, a dropped
+// connection, and anything else unexpected are distinguishable at a glance.
+function describeSubmitError(error, action){
+  action = action || 'log the sale';
+  if(!error) return "Something went wrong — try again.";
+  const msg = (error.message || String(error) || '').toLowerCase();
+  if(error.code === '23505' && msg.includes('payment_ref')) return 'That reference number is already used by another sale.';
+  if(error.code === '23514' && msg.includes('sales_proof_required')) return 'The payment details are incomplete: choose the method, who it was paid to, and add the reference and proof.';
+  const isRlsRejection = error.code === '42501' || msg.includes('row-level security') || msg.includes('policy');
+  if(isRlsRejection) return 'Incorrect PIN. Please try again.';
+  const isNetworkFailure = msg.includes('fetch') || msg.includes('network') || msg.includes('timeout')
+    || msg.includes('load failed') || error.name === 'TypeError' || error.name === 'AbortError';
+  if(isNetworkFailure) return "Connection failed — check your internet and try again.";
+  const detail = error.message || error.code || 'unknown error';
+  return `Couldn't ${action} (${detail}) — try again, or tell an admin this exact message.`;
+}
+
+function stockStatus(s){
+  // Nothing has arrived yet for this row — don't call it "Sold out".
+  if(s.received <= 0) return {cls:'low', label:'Not yet received'};
+  const remaining = availableQty(s);
+  if(remaining <= 0) return {cls:'out', label:'Sold out'};
+  if(remaining <= 3) return {cls:'low', label:'Low stock'};
+  return {cls:'in', label:'In stock'};
+}
+
+function ambassadorCommission(name, unitsSoldByThem){
+  // flat-rate by total volume tier, per JV Agreement Sec. 7
+  let rate = 500;
+  if(unitsSoldByThem >= 11) rate = 800;
+  else if(unitsSoldByThem >= 6) rate = 650;
+  return rate;
+}
+
+function computeTotals(){
+  // "Received" counts only paddles that have actually arrived (not what is still on order).
+  const totalReceived = state.inventory.reduce((a,s)=>a+s.received,0);
+  const totalDemo = state.inventory.reduce((a,s)=>a+(s.demo||0),0);
+  const totalSold = state.sales.reduce((a,s)=>a+s.qty,0);
+  // Available to sell excludes permanent demo units.
+  const totalAvailable = totalReceived - totalDemo - totalSold;
+  // Ordered but not yet arrived.
+  const totalOnTheWay = state.inventory.reduce((a,s)=>a+Math.max(0, s.ordered - s.received),0);
+  const totalRevenue = state.sales.reduce((a,s)=>a+s.total,0);
+  const totalOutstanding = state.sales.reduce((a,s)=>a+Math.max(0,s.total - s.paid),0);
+  const totalCOGS = state.sales.reduce((a,s)=>{
+    const sku = state.inventory.find(i=>i.code===s.skuCode);
+    return a + (sku ? sku.landedCost * s.qty : 0);
+  },0);
+
+  const soldByPartner = {};
+  PARTNERS.forEach(p=>soldByPartner[p]=0);
+  const ambassadorSales = {};
+  let totalCommission = 0;
+
+  state.sales.forEach(s=>{
+    if(PARTNERS.includes(s.soldBy)){
+      soldByPartner[s.soldBy] += s.qty;
+    } else {
+      ambassadorSales[s.soldBy] = (ambassadorSales[s.soldBy]||0) + s.qty;
+    }
+  });
+  Object.entries(ambassadorSales).forEach(([name, qty])=>{
+    const rate = ambassadorCommission(name, qty);
+    totalCommission += rate * qty;
+  });
+
+  const netProfit = totalRevenue - totalCOGS - totalCommission;
+  const perPartner = netProfit / 3;
+
+  return {totalReceived, totalDemo, totalOnTheWay, totalSold, totalAvailable, totalRevenue, totalOutstanding, totalCOGS, totalCommission, netProfit, perPartner, soldByPartner, ambassadorSales};
+}
+
+function render(){
+  renderNav();
+  renderWho();
+  const main = document.getElementById('main');
+  main.classList.add('fade');
+  setTimeout(()=>{
+    if(activeTab === 'overview') main.innerHTML = renderOverview();
+    else if(activeTab === 'inventory') main.innerHTML = renderInventory();
+    else if(activeTab === 'sale') main.innerHTML = renderSaleForm();
+    else if(activeTab === 'salesLog') main.innerHTML = renderSalesLog();
+    else if(activeTab === 'remits' && REMITS_ON) main.innerHTML = renderRemits();
+    else if(activeTab === 'history') main.innerHTML = renderHistory();
+    attachHandlers();
+    if(activeTab === 'overview') wireOverview();
+    if(activeTab === 'remits' && REMITS_ON) wireRemits();
+    refreshPinUi();
+    requestAnimationFrame(()=>{ main.classList.remove('fade'); });
+  }, 90);
+}
+
+function renderNav(){
+  const tabs = [
+    ['overview','Overview'], ['inventory','Inventory'], ['sale','Log a sale'],
+    ['salesLog','Sales'], ['history','History']
+  ];
+  document.getElementById('tabs').innerHTML = tabs.map(([key,label])=>
+    `<button data-tab="${key}" class="tab-btn ${activeTab===key?'active':''}">${label}</button>`
+  ).join('');
+  document.querySelectorAll('#tabs button').forEach(b=>{
+    b.onclick = ()=>{ activeTab = b.dataset.tab; render(); };
+  });
+}
+
+function renderWho(){
+  const sel = document.getElementById('whoSelect');
+  sel.innerHTML = `<option value="">Select your name</option>` + PARTNERS.map(p=>
+    `<option value="${p}" ${currentUser===p?'selected':''}>${p}</option>`
+  ).join('');
+  const av = document.getElementById('whoAvatar'); if(av) av.textContent = currentUser ? initials(currentUser) : '?';
+  sel.onchange = async ()=>{ await saveIdentity(sel.value); showToast(`Signed in as ${sel.value}`); render(); };
+}
+
+// Paddles sold per week (Monday to Sunday) from the real sale dates. Shows the last 8 weeks up to the current one.
+function weeklySales(){
+  const toUtc = (iso)=>{ const [y,m,d] = String(iso).slice(0,10).split('-').map(Number); return new Date(Date.UTC(y, m-1, d)); };
+  const monday = (dt)=>{ const c = new Date(dt.getTime()); c.setUTCDate(c.getUTCDate() - ((c.getUTCDay() + 6) % 7)); return c; };
+  const sales = state.sales.filter(s => s.date && !isNaN(toUtc(s.date)));
+  if(!sales.length) return [];
+  const byWeek = {};
+  sales.forEach(s => { const k = monday(toUtc(s.date)).getTime(); byWeek[k] = (byWeek[k] || 0) + (+s.qty || 0); });
+  const first = Math.min(...Object.keys(byWeek).map(Number));
+  const last = Math.max(Math.max(...Object.keys(byWeek).map(Number)), monday(toUtc(today())).getTime());
+  const weeks = [];
+  for(let t = first; t <= last; t += 7*864e5) weeks.push({t, qty: byWeek[t] || 0});
+  return weeks.slice(-8);
+}
+function weeklyChartSvg(){
+  const weeks = weeklySales();
+  if(!weeks.length) return `<div class="empty" style="padding:2rem 0;">No sales yet.</div>`;
+  const M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const W = 420, H = 230, top = 22, bottom = 30, n = weeks.length;
+  const max = Math.max(1, ...weeks.map(w => w.qty));
+  const slot = W / n, bw = Math.min(34, slot * 0.6), ch = H - top - bottom;
+  const bars = weeks.map((w, i) => {
+    const h = Math.max(w.qty > 0 ? 4 : 0, Math.round(ch * w.qty / max));
+    const x = Math.round(i * slot + (slot - bw) / 2), y = top + ch - h, d = new Date(w.t);
+    return `<rect class="bar" x="${x}" y="${y}" width="${Math.round(bw)}" height="${h}" rx="8"></rect>
+      <text class="num" x="${x + bw/2}" y="${y - 6}" text-anchor="middle">${w.qty}</text>
+      <text class="ax" x="${x + bw/2}" y="${H - 8}" text-anchor="middle">${M[d.getUTCMonth()]} ${d.getUTCDate()}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Paddles sold per week"><line class="grid-l" x1="0" x2="${W}" y1="${top + ch}" y2="${top + ch}"></line>${bars}</svg>`;
+}
+let recentQuery = '', recentUnpaid = false;
+function saleHay(s){
+  const r = state.inventory.find(x => x.code === s.skuCode);
+  return normText([s.customer, s.skuName, r ? plainName(r) + ' ' + brandModel(r) : '', s.soldBy].join(' '));
+}
+function recentRowsHtml(){
+  const tokens = normText(recentQuery).trim().split(/\s+/).filter(Boolean);
+  const list = [...state.sales]
+    .sort((a,b)=> new Date(b.createdAt || b.date) - new Date(a.createdAt || a.date))
+    .filter(s => (!recentUnpaid || (s.total - (s.paid || 0)) > 0) && tokens.every(tk => saleHay(s).includes(tk)))
+    .slice(0, 6);
+  if(!list.length) return `<tr><td colspan="5" style="color:var(--text-3);white-space:normal;">${(tokens.length || recentUnpaid) ? 'No sales match.' : 'No sales yet.'}</td></tr>`;
+  const M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return list.map(s => {
+    const r = state.inventory.find(x => x.code === s.skuCode);
+    const unpaid = (s.total - (s.paid || 0)) > 0;
+    const p = String(s.date || '').slice(0, 10).split('-').map(Number);
+    const dateTxt = p.length === 3 && p[1] ? `${M[p[1]-1]} ${p[2]}` : '';
+    return `<tr>
+      <td class="cust">${esc(s.customer)}</td>
+      <td>${r ? paddleHtml(r) : esc(s.skuName)}</td>
+      <td class="num">${money(s.total)}</td>
+      <td><span class="badge ${unpaid ? 'pending' : 'paid'}">${unpaid ? 'Not yet paid' : 'Paid'}</span></td>
+      <td class="mono" style="font-size:12px;color:var(--text-2);">${dateTxt}</td>
+    </tr>`;
+  }).join('');
+}
+function wireOverview(){
+  document.querySelectorAll('[data-go]').forEach(b => { b.onclick = ()=>{ activeTab = b.dataset.go; render(); }; });
+  const box = document.getElementById('recentSearch'), chip = document.getElementById('recentUnpaid'), body = document.getElementById('recentBody');
+  if(!box || !chip || !body) return;
+  box.oninput = ()=>{ recentQuery = box.value; body.innerHTML = recentRowsHtml(); };
+  chip.onclick = ()=>{ recentUnpaid = !recentUnpaid; chip.classList.toggle('active', recentUnpaid); chip.setAttribute('aria-pressed', recentUnpaid); body.innerHTML = recentRowsHtml(); };
+}
+
+function renderOverview(){
+  const t = computeTotals();
+  // Available per model and colour, straight from the inventory rows (all batches, demo units excluded).
+  const order = ['J2CR','J3CR','J6CR','J2CR M105','J3CR M105','J6CR M105','J2FC+ V2'];
+  const models = order.filter(m => state.inventory.some(r => modelKey(r) === m && r.received > 0)).map(m => {
+    const rows = state.inventory.filter(r => modelKey(r) === m);
+    const by = c => rows.filter(r => r.color === c).reduce((a, r) => a + availableQty(r), 0);
+    return {m, blue: by('Blue'), white: by('White'), total: rows.reduce((a, r) => a + availableQty(r), 0)};
+  });
+  const soldPct = t.totalReceived > 0 ? Math.min(100, Math.round(t.totalSold / t.totalReceived * 100)) : 0;
+  return `
+    ${greetingHtml()}
+    <div class="ov">
+      <div class="col-left">
+        <div class="card avail">
+          <span class="label">Available to sell</span>
+          <div class="value ${t.totalAvailable <= 10 ? 'warn' : ''}">${t.totalAvailable}</div>
+          <div class="btns">
+            <button type="button" class="btn btn-blue" data-go="sale">Log a sale</button>
+            <button type="button" class="btn btn-grey" data-go="inventory">View inventory</button>
+          </div>
+          <div class="tiles">
+            ${models.map(x => `<div class="tile"><div class="t-name">${x.m}</div><div class="t-num">${x.total}</div>
+              <div class="dots"><span>${dotHtml('Blue')}${x.blue}</span><span>${dotHtml('White')}${x.white}</span></div></div>`).join('')}
+          </div>
+        </div>
+        <div class="card">
+          <span class="label">Sold so far</span>
+          <div class="value">${t.totalSold} <span class="u" style="font-size:18px;">of ${t.totalReceived} received</span></div>
+          <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${t.totalReceived}" aria-valuenow="${t.totalSold}"><i style="width:${soldPct}%"></i></div>
+          <div class="sub" style="margin-top:0;">${t.totalAvailable} available · ${t.totalDemo} demo</div>
+        </div>
+        <div class="mini-row">
+          <div class="card mini"><span class="label">Demo units</span><div class="value">${t.totalDemo}</div></div>
+          <div class="card mini"><span class="label">On the way</span><div class="value">${t.totalOnTheWay}</div></div>
+        </div>
+      </div>
+      <div class="col-mid">
+        <div class="card hero"><span class="label">Revenue</span><div class="value">${money(t.totalRevenue)}</div></div>
+        <div class="card"><span class="label">Paddles sold</span><div class="value">${t.totalSold}</div></div>
+        <div class="card"><span class="label">Net profit</span><div class="value">${money(t.netProfit)}</div></div>
+        <div class="card"><span class="label">Not yet paid</span><div class="value">${money(t.totalOutstanding)}</div></div>
+      </div>
+      <div class="col-chart"><div class="card chart-card" style="height:100%;">
+        <span class="label">Paddles sold per week</span>
+        <div class="chart">${weeklyChartSvg()}</div>
+      </div></div>
+    </div>
+
+    <div class="card" style="margin-top:16px;padding:20px 18px 14px;">
+      <div class="card-head" style="padding:0 4px;">
+        <h3>Recent sales</h3>
+        <div class="tools">
+          <input type="text" class="mini-search" id="recentSearch" value="${esc(recentQuery)}" placeholder="Search sales" aria-label="Search recent sales" autocomplete="off" inputmode="search">
+          <button type="button" class="chip ${recentUnpaid ? 'active' : ''}" id="recentUnpaid" aria-pressed="${recentUnpaid}">Not yet paid</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;"><table class="recent">
+        <thead><tr><th>Customer</th><th>Paddle</th><th>Price</th><th>Payment</th><th>Date</th></tr></thead>
+        <tbody id="recentBody">${recentRowsHtml()}</tbody>
+      </table></div>
+    </div>
+
+    <div class="section">
+      <h2>Payouts</h2>
+      <p class="section-desc">Equal three-way split of net profit.</p>
+      ${payoutBlocks(t)}
+    </div>
+
+    <div class="section">
+      <h2>Sold by partner</h2>
+      <p class="section-desc">Units personally sold this cycle. The split stays equal no matter who sells.</p>
+      <div class="grid g3">
+        ${PARTNERS.map(p=>`<div class="card"><span class="label">${p}</span><div class="value">${t.soldByPartner[p]} <span class="u" style="font-size:16px;">units</span></div></div>`).join('')}
+      </div>
+    </div>
+    ${Object.keys(t.ambassadorSales).length ? `
+    <div class="section">
+      <h2>Ambassador sales</h2>
+      <p class="section-desc">Commission is deducted from net profit before the 3-way split.</p>
+      <div class="grid">
+        ${Object.entries(t.ambassadorSales).map(([name,qty])=>`<div class="card"><span class="label">${esc(name)}</span><div class="value">${qty} <span class="u" style="font-size:16px;">units · ${money(ambassadorCommission(name,qty)*qty)}</span></div></div>`).join('')}
+      </div>
+    </div>` : ''}
+  `;
+}
+
+function renderInventory(){
+  const t = computeTotals();
+
+  // Summary strip — every number comes from the quantities in the QTY block and the sales log.
+  const strip = `
+    <div class="grid" style="margin:1.25rem 0;">
+      <div class="card"><span class="label">Received</span><div class="value">${t.totalReceived}</div></div>
+      <div class="card"><span class="label">Demo</span><div class="value">${t.totalDemo}</div></div>
+      <div class="card hero"><span class="label">Available to sell</span><div class="value">${t.totalAvailable}</div></div>
+      <div class="card"><span class="label">On the way</span><div class="value">${t.totalOnTheWay}</div></div>
+      <div class="card"><span class="label">Sold</span><div class="value">${t.totalSold}</div></div>
+    </div>`;
+
+  // Demo note — the total and the per-paddle breakdown are both calculated from the demo quantities.
+  const demoByPaddle = GROUPS.map(g => {
+    const rows = state.inventory.filter(r => r.group === g);
+    return {name: rows.length ? `${brandModel(rows[0])} ${rows[0].color}` : g, qty: rows.reduce((a, r) => a + (r.demo || 0), 0)};
+  }).filter(d => d.qty > 0);
+  const demoNote = t.totalDemo > 0 ? `
+    <div class="card" style="margin-bottom:1.25rem;">
+      <div class="display" style="font-size:18px;">${t.totalDemo} demo paddle${t.totalDemo === 1 ? '' : 's'}: permanent demo unit${t.totalDemo === 1 ? '' : 's'}, not for sale</div>
+      <div class="sub">${demoByPaddle.map(d => `${esc(d.name)} ${d.qty}`).join(' · ')}</div>
+    </div>` : '';
+
+  // One group per batch: a header (received / on the way / landed cost) and the paddles that have arrived.
+  const batchGroups = batchNumbers().map(n => {
+    const br = state.inventory.filter(r => r.batch === n);
+    const ordered = br.reduce((a, r) => a + r.ordered, 0);
+    const received = br.reduce((a, r) => a + r.received, 0);
+    const onWay = br.reduce((a, r) => a + Math.max(0, r.ordered - r.received), 0);
+    const first = br[0];
+    const head = `<tr class="batch-head"><td colspan="7">
+        <div class="bh-title">Batch ${n} · #${first.order}</div>
+        <div class="bh-sub">${received} of ${ordered} received${onWay > 0 ? ` · ${onWay} on the way` : ''} · Landed cost ${moneyPrecise(first.landedCost)}${first.provisional ? ' <span class="badge low">Provisional</span>' : ''}</div>
+      </td></tr>`;
+    const arrived = br.filter(r => r.received > 0);
+    const body = arrived.length ? arrived.map(r => {
+      const status = stockStatus(r);
+      return `<tr>
+        <td>${paddleHtml(r)} <span class="badge batch">Batch ${r.batch}</span>${r.demo > 0 ? ` <span class="badge demo">${r.demo} demo</span>` : ''}<div class="sku" style="margin-top:3px;">${esc(r.code)}</div>${r.note ? `<div style="color:var(--text-3);font-size:12.5px;margin-top:3px;">${esc(r.note)}</div>` : ''}</td>
+        <td>${r.ordered}</td>
+        <td>${r.received}</td>
+        <td>${r.demo || 0}</td>
+        <td>${r.sold}</td>
+        <td>${availableQty(r)}</td>
+        <td><span class="badge ${status.cls}">${status.label}</span></td>
+      </tr>`;
+    }).join('') : `<tr><td colspan="7" style="color:var(--text-3);">Nothing from this batch has arrived yet.</td></tr>`;
+    return `<tbody>${head}${body}</tbody>`;
+  }).join('');
+
+  // Everything with received below ordered. Not sellable until its received number is raised in the QTY block.
+  const pending = state.inventory.filter(r => r.received < r.ordered);
+  let onTheWay = `
+      <div class="section">
+        <h2>On the way</h2>
+        <div class="nothing">Nothing on the way.</div>
+      </div>`;
+  if(pending.length){
+    const pendingBatches = [...new Set(pending.map(r => r.batch))].filter(b => SHIPMENTS[b]);
+    const shipLines = pendingBatches.map(b => `${pendingBatches.length > 1 ? `Batch ${b} · ` : ''}Shipment: ${esc(SHIPMENTS[b])}`);
+    onTheWay = `
+      <div class="section"></div>
+      <h2>On the way (not yet received)</h2>
+      ${shipLines.length ? `<p class="section-desc">${shipLines.join('<br>')}</p>` : ''}
+      <div class="tbl-scroll">
+        <table class="inv-table">
+          <thead><tr><th>Paddle</th><th>Batch</th><th>On the way</th><th>Status</th></tr></thead>
+          <tbody>${pending.map(r => `<tr>
+            <td>${paddleHtml(r)}</td>
+            <td>Batch ${r.batch} · #${r.order}</td>
+            <td>${r.ordered - r.received}</td>
+            <td><span class="badge low">Expected</span></td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>`;
+  }
+
+  return `
+    <h2>Inventory</h2>
+    <p class="section-desc">Every paddle by batch, calculated from what has arrived and what has sold.</p>
+    ${strip}
+    ${demoNote}
+    <div class="tbl-scroll">
+      <table class="inv-table">
+        <thead><tr><th>Paddle</th><th>Ordered</th><th>Received</th><th>Demo</th><th>Sold</th><th>Available</th><th>Status</th></tr></thead>
+        ${batchGroups}
+      </table>
+    </div>
+    ${onTheWay}
+  `;
+}
+
+function renderSaleForm(){
+  // Each paddle is listed once (batches are hidden) with its total sellable stock across every batch that has
+  // arrived. Paddles that haven't arrived in any batch are not offered.
+  const offered = GROUPS.filter(g => groupRows(g).length > 0);
+  const skuOptions = offered.map(g=>{
+    const left = groupStock(g);
+    return `<option value="${g}" ${left<=0?'disabled':''}>${groupName(g)} (${left} left)</option>`;
+  }).join('');
+  // The "At landed cost" label shows the cost of the batch the sale would come from; start from the first paddle in stock.
+  const firstGroup = offered.find(g => groupStock(g) > 0) || offered[0];
+  const firstRow = firstGroup ? firstInLineRow(firstGroup) : null;
+  const costLabel = firstRow ? fmtPrecise(firstRow.landedCost) : '';
+  const soldByOptions = PARTNERS.map(p=>`<option value="${p}" ${currentUser===p?'selected':''}>${p} (partner)</option>`).join('');
+  return `
+    <h2>Log a sale</h2>
+    <p class="section-desc">Saved to the shared sales log. Everyone sees it on Overview.</p>
+    <form id="saleForm">
+      <div class="field">
+        <label>Paddle</label>
+        <select id="f_sku">${skuOptions}</select>
+        <div class="hint" id="allocHint" style="display:none;"></div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>Quantity</label>
+          <input type="number" id="f_qty" min="1" value="1">
+        </div>
+        <div class="field">
+          <label>Price tier</label>
+          <select id="f_price">
+            <option value="standard">Standard — ${fmt(PRICE.standard)}</option>
+            <option value="volume">Volume (${VOLUME_MIN_QTY}+ paddles in one purchase) — ${fmt(PRICE.volume)}</option>
+            <option value="ff">Friends &amp; family — ${fmt(PRICE.ff)}</option>
+            <option value="cost">At landed cost: ${costLabel}</option>
+            <option value="custom">Custom amount</option>
+          </select>
+          <div class="hint" id="tierHint" style="display:none;"></div>
+        </div>
+      </div>
+      <div class="field" id="customPriceField" style="display:none;">
+        <label id="customPriceLabel">Custom unit price (<span class="peso">₱</span>)</label>
+        <input type="number" id="f_customPrice" min="0" step="any">
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>Customer name</label>
+          <input type="text" id="f_customer" placeholder="Customer name">
+        </div>
+        <div class="field">
+          <label>Channel</label>
+          <input type="text" id="f_channel" placeholder="e.g. Open play demo, IG DM">
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>Sold by</label>
+          <select id="f_soldby">
+            ${soldByOptions}
+            <option value="__ambassador">Ambassador (enter name below)</option>
+          </select>
+        </div>
+        <div class="field" id="ambNameField" style="display:none;">
+          <label>Ambassador name</label>
+          <input type="text" id="f_ambname" placeholder="Ambassador name">
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>Payment status</label>
+          <select id="f_status">
+            <option>Paid</option>
+            <option>Partial</option>
+            <option>Pending</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Amount paid so far (<span class="peso">₱</span>)</label>
+          <input type="number" id="f_paid" min="0" step="any">
+        </div>
+      </div>
+      ${paymentFieldsHtml('payf', null)}
+      <div class="field" data-pin-field>
+        <label>PIN</label>
+        <input type="password" id="f_pin" placeholder="Enter access PIN" inputmode="numeric">
+        <div class="hint">Required to save a sale to the shared log.</div>
+        ${rememberHtml('f_rem')}
+      </div>
+      <div class="hint" data-pin-note style="display:none;margin-bottom:14px;">Unlocked on this device. Nothing to type.</div>
+      <div id="formError"></div>
+      <button type="submit" class="primary">Log sale</button>
+    </form>
+  `;
+}
+
+// The payout summary cards + the three partner cards, shown on the Overview.
+function moneyTrail(p){ return (REMITS_ON && proofReady && remitsReady) ? `<div class="trail"><div class="label" style="margin-bottom:8px;">Money received by this partner</div>${payStatsHtml(partnerMoney(p))}</div>` : ''; }
+function payoutBlocks(t){
+  const role = "Partner";
+  const cards = PARTNERS.map(p=>{
+    if(p === "Juancho Sy / Javi Cojuangco"){
+      const half = t.perPartner / 2;
+      return `<div class="payout-card">
+        <div class="name">Juancho Sy / Javi Cojuangco</div>
+        <div class="role">${role}</div>
+        <div class="amt">${money(t.perPartner)}</div>
+        <div class="split">Juancho: ${money(half)} · Javi: ${money(half)}</div>
+        ${moneyTrail(p)}
+      </div>`;
+    }
+    return `<div class="payout-card">
+      <div class="name">${p}</div>
+      <div class="role">${role}</div>
+      <div class="amt">${money(t.perPartner)}</div>
+      ${moneyTrail(p)}
+    </div>`;
+  }).join('');
+  return `
+    <div class="grid">
+      <div class="card"><span class="label">Revenue</span><div class="value">${money(t.totalRevenue)}</div></div>
+      <div class="card"><span class="label">Cost of goods sold</span><div class="value">${money(t.totalCOGS)}</div></div>
+      <div class="card"><span class="label">Ambassador commissions</span><div class="value">${money(t.totalCommission)}</div></div>
+      <div class="card"><span class="label">Net profit</span><div class="value">${money(t.netProfit)}</div></div>
+    </div>
+    <div class="payout-grid">${cards}</div>`;
+}
+
+// The edit form mirrors Log a sale: paddle, price tier (auto-filling the unit price), and payment —
+// pre-selected from the sale's current values. A sale with no saved tier opens as Custom at its current price.
+function editFormHtml(s){
+  // One entry per paddle (batches hidden). This sale's own units count as available again, so it can keep or swap its paddle.
+  const saleGroup = groupOfCode(s.skuCode);
+  const credit = {[s.skuCode]: s.qty};
+  const paddleOpts = GROUPS.filter(g => groupRows(g).length > 0 || g === saleGroup).map(g=>{
+    const left = groupStock(g, credit);
+    const isCurrent = g === saleGroup;
+    return `<option value="${g}" ${isCurrent ? 'selected' : ''} ${(left <= 0 && !isCurrent) ? 'disabled' : ''}>${groupName(g)} (${left} left)</option>`;
+  }).join('');
+  const cur = state.inventory.find(r => r.code === s.skuCode);
+  const tierKey = TIER_KEY_BY_LABEL[s.priceTier] || 'custom';
+  const tierOpts = [
+    ['standard', `Standard — ${fmt(PRICE.standard)}`],
+    ['volume', `Volume (${VOLUME_MIN_QTY}+ paddles in one purchase) — ${fmt(PRICE.volume)}`],
+    ['ff', `Friends &amp; family — ${fmt(PRICE.ff)}`],
+    ['cost', `At landed cost: ${fmtPrecise(cur ? cur.landedCost : 0)}`],
+    ['custom', 'Custom amount'],
+  ].map(([k, t]) => `<option value="${k}" ${k === tierKey ? 'selected' : ''}>${t}</option>`).join('');
+  const priceLabel = tierKey === 'custom' ? 'Custom unit price (₱)' : (tierKey === 'cost' ? 'Unit price (₱) — at landed cost' : 'Unit price (₱) — set by tier');
+  const paid = s.paid == null ? 0 : s.paid;
+  return `
+        <div class="edit-form" id="editForm-${s.id}" style="display:none;">
+          <div class="field"><label>Paddle</label><select id="editSku-${s.id}">${paddleOpts}</select><div class="hint" id="editAllocHint-${s.id}" style="display:none;"></div></div>
+          <div class="row2">
+            <div class="field"><label>Quantity</label><input type="number" min="1" id="editQty-${s.id}" value="${s.qty}"></div>
+            <div class="field">
+              <label>Price tier</label>
+              <select id="editTier-${s.id}">${tierOpts}</select>
+              <div class="hint" id="editTierHint-${s.id}" style="display:none;"></div>
+            </div>
+          </div>
+          <div class="field">
+            <label id="editPriceLabel-${s.id}">${pz(priceLabel)}</label>
+            <input type="number" min="0" step="any" id="editPrice-${s.id}" value="${s.unitPrice}" ${tierKey === 'custom' ? '' : 'readonly'}>
+          </div>
+          <div class="row2">
+            <div class="field"><label>Customer</label><input type="text" id="editCustomer-${s.id}" value="${esc(s.customer)}"></div>
+            <div class="field"><label>Channel</label><input type="text" id="editChannel-${s.id}" value="${esc(s.channel)}"></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label>Sold by</label><input type="text" id="editSoldby-${s.id}" value="${esc(s.soldBy)}"></div>
+            <div class="field">
+              <label>Payment status</label>
+              <select id="editStatus-${s.id}">
+                <option ${s.status==='Paid'?'selected':''}>Paid</option>
+                <option ${s.status==='Partial'?'selected':''}>Partial</option>
+                <option ${s.status==='Pending'?'selected':''}>Pending</option>
+              </select>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field"><label>Amount paid so far (<span class="peso">₱</span>)</label><input type="number" min="0" step="any" id="editPaid-${s.id}" value="${paid}"></div>
+            <div class="field"><label>Sale total (<span class="peso">₱</span>)</label><input type="text" id="editTotal-${s.id}" value="${Number(s.total).toFixed(2)}" readonly></div>
+          </div>
+          ${paymentFieldsHtml('pay' + s.id, s)}
+          <div class="delete-confirm">
+            ${rememberHtml('editRem-' + s.id).replace('class="remember"', 'class="remember" style="width:100%;order:3;"')}
+            <input type="password" class="pin-input" data-pin-field id="editSavePin-${s.id}" placeholder="PIN to confirm save" inputmode="numeric">
+            <button type="button" class="btn-edit-save" data-id="${s.id}">Save changes</button>
+            <button type="button" class="btn-cancel-text btn-edit-cancel" data-id="${s.id}">Cancel</button>
+            <div class="error" id="editSaveErr-${s.id}"></div>
+          </div>
+        </div>`;
+}
+
+function renderSalesLog(){
+  const sales = [...state.sales]
+    .sort((a,b)=> new Date(b.createdAt || b.date) - new Date(a.createdAt || a.date));
+  if(!sales.length) return `<h2>Sales</h2><div class="empty">No sales yet — logged sales will show here.</div>`;
+  const items = sales.map((s, i)=>{
+    const invRow = state.inventory.find(r => r.code === s.skuCode);
+    // Pre-computed, accent-free, lower-case text the live search matches against (customer is also kept on its own to rank first).
+    const custText = normText(s.customer);
+    const allText = normText([s.customer, s.skuName, invRow ? plainName(invRow) : '', s.skuCode, s.soldBy, s.channel, s.paymentRef, s.paymentMethod, s.paidTo].join(' '));
+    return `
+    <div class="activity-item" data-i="${i}" data-sid="${s.id}" data-cust="${esc(custText)}" data-hay="${esc(allText)}">
+      <div class="avatar">${initials(s.soldBy)}</div>
+      <div class="activity-body">
+        <div class="activity-view" id="view-${s.id}">
+          <div>${s.qty}x ${invRow ? paddleHtml(invRow) : esc(s.skuName)} to <strong>${esc(s.customer)}</strong> (${money(s.total)}${s.priceTier ? ' · ' + esc(s.priceTier) : ''})${invRow ? ` <span class="badge batch">Batch ${invRow.batch}</span>` : ''}${payChips(s)}</div>
+          <div class="meta">${s.soldBy} · ${new Date(s.createdAt || s.date).toLocaleString()}</div>
+        </div>
+
+        <div class="delete-confirm" id="delConfirm-${s.id}" style="display:none;">
+          <input type="password" class="pin-input" data-pin-field id="delPin-${s.id}" placeholder="PIN to confirm delete" inputmode="numeric">
+          ${rememberHtml('delRem-' + s.id).replace('class="remember"', 'class="remember" style="width:100%;order:3;"')}
+          <button type="button" class="btn-delete-confirm" data-id="${s.id}">Delete</button>
+          <button type="button" class="btn-delete-cancel" data-id="${s.id}">Cancel</button>
+          <div class="error" id="delErr-${s.id}"></div>
+        </div>
+
+        <div class="delete-confirm" id="editGate-${s.id}" style="display:none;">
+          <input type="password" class="pin-input" data-pin-field id="editGatePin-${s.id}" placeholder="PIN to edit" inputmode="numeric">
+          <button type="button" class="btn-editgate-confirm" data-id="${s.id}">Continue</button>
+          <button type="button" class="btn-cancel-text btn-editgate-cancel" data-id="${s.id}">Cancel</button>
+          <div class="error" id="editGateErr-${s.id}"></div>
+        </div>
+
+        ${editFormHtml(s)}
+      </div>
+      <div class="item-actions">
+        <button type="button" class="btn-edit-trigger" data-id="${s.id}" title="Edit sale" aria-label="Edit sale">${EDIT_ICON}</button>
+        <button type="button" class="btn-delete-trigger" data-id="${s.id}" title="Delete sale" aria-label="Delete sale">${TRASH_ICON}</button>
+      </div>
+    </div>
+  `;}).join('');
+  return `<h2>Sales</h2><p class="section-desc">Every sale as it is recorded. Search by customer, paddle, seller, channel or reference number.</p>
+    <div class="search-wrap">
+      <input type="text" id="salesSearch" value="${esc(salesSearch)}" placeholder="Search customer, paddle, seller, channel or reference" aria-label="Search sales"
+        autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="search" enterkeyhint="search">
+      <button type="button" class="search-clear" id="salesSearchClear" aria-label="Clear search" style="display:none;">×</button>
+    </div>
+    <div class="search-summary" id="salesSearchSummary" style="display:none;"></div>
+    <div class="empty" id="salesNoResults" style="display:none;">No sales found</div>
+    <div class="tbl-scroll" id="salesList" style="padding:4px 16px;">${items}</div>`;
+}
+
+// Live search on the Sales tab. Hides/shows the rows already on the page (so edit and delete keep working on
+// filtered results). Case- and accent-insensitive, partial matches; every word typed must match. Rows whose
+// customer matches come first, then rows that only match on paddle, seller or channel.
+function applySalesFilter(){
+  const input = document.getElementById('salesSearch'), list = document.getElementById('salesList');
+  if(!input || !list) return;
+  const tokens = normText(salesSearch).trim().split(/\s+/).filter(Boolean);
+  const searching = tokens.length > 0;
+  const items = [...list.children].filter(el => el.classList.contains('activity-item'));
+  const byId = Object.fromEntries(state.sales.map(x => [String(x.id), x]));
+  const shown = [];
+  items.forEach(el => {
+    const hit = !searching || tokens.every(tk => el.dataset.hay.includes(tk));
+    el.style.display = hit ? '' : 'none';
+    if(hit) shown.push({el, custFirst: searching && tokens.every(tk => el.dataset.cust.includes(tk)), i: +el.dataset.i});
+  });
+  shown.sort((a, b) => (b.custFirst - a.custFirst) || (a.i - b.i));            // customer matches first, then the usual newest-first order
+  const frag = document.createDocumentFragment();
+  shown.forEach(x => frag.appendChild(x.el));
+  items.filter(el => el.style.display === 'none').forEach(el => frag.appendChild(el));
+  list.appendChild(frag);
+  items.forEach(el => { el.style.borderBottom = ''; });
+  if(shown.length) shown[shown.length - 1].el.style.borderBottom = 'none';      // no divider under the last visible row
+
+  let qty = 0, total = 0;
+  shown.forEach(x => { const sale = byId[x.el.dataset.sid]; if(sale){ qty += +sale.qty || 0; total += +sale.total || 0; } });
+  const summary = document.getElementById('salesSearchSummary');
+  summary.style.display = searching ? 'block' : 'none';
+  summary.innerHTML = searching ? `${shown.length} sale${shown.length === 1 ? '' : 's'} found · ${qty} paddle${qty === 1 ? '' : 's'} · ${money(total)}` : '';
+  document.getElementById('salesNoResults').style.display = (searching && !shown.length) ? 'block' : 'none';
+  list.style.display = (searching && !shown.length) ? 'none' : '';
+  document.getElementById('salesSearchClear').style.display = input.value ? 'block' : 'none';
+}
+
+function renderHistory(){
+  const rows = [...(state.history || [])]
+    .sort((a,b)=> new Date(b.changedAt) - new Date(a.changedAt));
+  if(!rows.length) return `<h2>History</h2><div class="empty">No edits or deletions yet — they'll show here when someone changes a sale.</div>`;
+  const items = rows.map(h=>{
+    const split = h.newValues && h.newValues.autoSplit;
+    // A sale logged in one go that had to be split across batches is stored as an entry with no "before" state.
+    const isNewSplit = h.action === 'edit' && split && !h.previousValues;
+    const verb = h.action === 'delete' ? 'Deleted' : (isNewSplit ? 'Auto-split' : 'Edited');
+    // For edits, list exactly what changed (old to new) from the before/after snapshots stored with the entry.
+    const lineStyle = 'color:var(--text-2);font-size:12.5px;margin-top:2px;';
+    let changeLines = '';
+    if(h.action === 'edit' && h.previousValues && h.newValues){
+      changeLines = diffSale(h.previousValues, h.newValues).map(d =>
+        `<div style="${lineStyle}">${esc(d.label)}: ${pz(esc(d.from))} to ${pz(esc(d.to))}</div>`
+      ).join('');
+    }
+    if(split && split.parts){
+      changeLines += `<div style="${lineStyle}">Split across batches, oldest first: ${esc(split.parts.map(p => `${p.qty} from Batch ${p.batch} (#${p.order})`).join(', '))}</div>`;
+    }
+    return `
+    <div class="activity-item">
+      <div class="avatar">${initials(h.changedBy)}</div>
+      <div class="activity-body">
+        <div>${verb} sale — ${h.qty}x ${h.skuName} to ${h.customer} (${money(h.total)})</div>
+        ${changeLines}
+        <div class="meta">${h.changedBy} · ${new Date(h.changedAt).toLocaleString()}</div>
+      </div>
+    </div>`;
+  }).join('');
+  return `<h2>History</h2><p class="section-desc">Edits and deletions to sales entries — who changed what, and when.</p><div class="tbl-scroll" style="padding:4px 16px;">${items}</div>`;
+}
+
+// Live behaviour for one sale's edit form. Opening the form never rewrites anything — values only
+// auto-fill when the user changes the tier, paddle, quantity, price, or sets the status to Paid.
+function wireEditForm(s){
+  const $ = (n)=>document.getElementById(n + '-' + s.id);
+  const skuSel = $('editSku'), qty = $('editQty'), tier = $('editTier'), price = $('editPrice'),
+        priceLabel = $('editPriceLabel'), hint = $('editTierHint'), status = $('editStatus'),
+        paid = $('editPaid'), total = $('editTotal');
+  if(!skuSel || !tier) return;
+  // Which batch's landed cost applies: the sale's own batch while the paddle is unchanged, otherwise the batch the new paddle would come from.
+  const saleGroup = groupOfCode(s.skuCode);
+  const rowFor = ()=> skuSel.value === saleGroup ? state.inventory.find(r => r.code === s.skuCode) : firstInLineRow(skuSel.value);
+  const allocHint = $('editAllocHint');
+
+  // Recomputes the displayed sale total; if the sale is marked Paid, amount paid always equals the total.
+  const syncTotal = (autofillPaid)=>{
+    const q = parseInt(qty.value, 10), p = parseFloat(price.value);
+    const t = (q > 0 && p > 0) ? round2(q * p) : 0;
+    total.value = t ? t.toFixed(2) : '';
+    if(autofillPaid && status.value === 'Paid' && t) paid.value = t;
+  };
+  // Fills the unit price for the chosen tier (custom keeps whatever price is there).
+  const fillPriceForTier = ()=>{
+    const k = tier.value, row = rowFor();
+    if(k === 'cost') price.value = row ? row.landedCost.toFixed(2) : '';
+    else if(k === 'standard' || k === 'volume' || k === 'ff') price.value = PRICE[k];
+  };
+  const refreshUi = (autofillPaid)=>{
+    const k = tier.value, row = rowFor();
+    const costOpt = tier.querySelector('option[value="cost"]');
+    if(costOpt && row) costOpt.textContent = `At landed cost: ${fmtPrecise(row.landedCost)}`;
+    price.readOnly = (k !== 'custom');
+    priceLabel.innerHTML = pz(k === 'custom' ? 'Custom unit price (₱)' : (k === 'cost' ? 'Unit price (₱) — at landed cost' : 'Unit price (₱) — set by tier'));
+    const q = parseInt(qty.value, 10);
+    if(q >= VOLUME_MIN_QTY && k === 'standard'){
+      hint.style.display = 'block';
+      hint.innerHTML = `${VOLUME_MIN_QTY}+ paddles in one purchase qualifies for Volume pricing (${money(PRICE.volume)}). <a href="#" id="editApplyVolume-${s.id}" style="color:var(--blue-text);font-weight:600;">Use Volume tier</a>`;
+      $('editApplyVolume').onclick = (ev)=>{ ev.preventDefault(); tier.value = 'volume'; fillPriceForTier(); refreshUi(true); };
+    } else { hint.style.display = 'none'; hint.innerHTML = ''; }
+    // Heads-up when saving this quantity would spill into another batch.
+    const wantQty = parseInt(qty.value, 10);
+    const plan = wantQty > 0 ? planEdit(s, skuSel.value, wantQty) : null;
+    if(plan && plan.main && plan.short === 0 && plan.extras.length){
+      allocHint.style.display = 'block';
+      allocHint.textContent = `This sale will be split across batches, oldest first: ${describeParts([plan.main, ...plan.extras])}.`;
+    } else { allocHint.style.display = 'none'; allocHint.textContent = ''; }
+    syncTotal(autofillPaid);
+  };
+
+  tier.onchange = ()=>{ fillPriceForTier(); refreshUi(true); };
+  skuSel.onchange = ()=>{ if(tier.value === 'cost') fillPriceForTier(); refreshUi(true); };
+  qty.oninput = ()=> refreshUi(true);
+  price.oninput = ()=> syncTotal(true);
+  status.onchange = ()=> syncTotal(true);   // choosing Paid fills amount paid with the total
+  refreshUi(false);
+  if(document.getElementById('pay' + s.id + '_box')){
+    const soldInput = $('editSoldby');
+    const getPaid = () => status.value === 'Paid' ? (parseFloat(total.value) || 0) : (parseFloat(paid.value) || 0);
+    const recvFor = () => PARTNERS.includes((soldInput.value || '').trim()) ? soldInput.value.trim() : (s.receivedBy || (PARTNERS.includes(currentUser) ? currentUser : PARTNERS[0]));
+    const paySync = wirePayment('pay' + s.id, getPaid, recvFor, () => isNewSale(s));
+    ['input', 'change'].forEach(ev => document.getElementById('editForm-' + s.id).addEventListener(ev, () => setTimeout(paySync, 0)));
+  }
+}
+
+function attachHandlers(){
+  if(activeTab === 'salesLog') state.sales.forEach(wireEditForm);
+  const searchBox = document.getElementById('salesSearch');
+  if(searchBox){
+    searchBox.oninput = ()=>{ salesSearch = searchBox.value; applySalesFilter(); };
+    searchBox.onkeydown = (ev)=>{ if(ev.key === 'Escape'){ salesSearch = ''; searchBox.value = ''; applySalesFilter(); } };
+    document.getElementById('salesSearchClear').onclick = ()=>{ salesSearch = ''; searchBox.value = ''; applySalesFilter(); searchBox.focus(); };
+    applySalesFilter();   // re-applies whatever is typed after any re-render (e.g. after saving an edit)
+  }
+  const priceSel = document.getElementById('f_price');
+  if(priceSel){
+    const skuSel = document.getElementById('f_sku');
+    const qtyInput = document.getElementById('f_qty');
+    const priceField = document.getElementById('customPriceField');
+    const priceLabel = document.getElementById('customPriceLabel');
+    const priceInput = document.getElementById('f_customPrice');
+    const hint = document.getElementById('tierHint');
+
+    // Re-syncs everything that depends on the paddle, quantity, or tier.
+    const allocHint = document.getElementById('allocHint');
+    const refreshTier = ()=>{
+      const sku = firstInLineRow(skuSel.value);   // the batch the next unit comes from (oldest with sellable stock)
+      const tier = priceSel.value;
+
+      // "At landed cost" always shows the landed cost of the currently selected paddle's batch.
+      const costOpt = priceSel.querySelector('option[value="cost"]');
+      if(costOpt && sku) costOpt.textContent = `At landed cost: ${fmtPrecise(sku.landedCost)}`;
+
+      if(tier === 'cost'){
+        // Auto-filled and locked: the unit price is the landed cost, not something to type.
+        priceField.style.display = 'block';
+        priceLabel.innerHTML = pz('Unit price (₱) — at landed cost');
+        priceInput.readOnly = true;
+        priceInput.value = sku ? sku.landedCost.toFixed(2) : '';
+      } else if(tier === 'custom'){
+        priceField.style.display = 'block';
+        priceLabel.innerHTML = pz('Custom unit price (₱)');
+        if(priceInput.readOnly){ priceInput.readOnly = false; priceInput.value = ''; } // don't carry the locked cost over
+      } else {
+        priceField.style.display = 'none';
+        if(priceInput.readOnly){ priceInput.readOnly = false; priceInput.value = ''; }
+      }
+
+      // Heads-up when this quantity is more than the oldest batch can cover, so it will be split across batches.
+      const wantQty = parseInt(qtyInput.value, 10);
+      const plan = wantQty > 0 ? allocateFifo(skuSel.value, wantQty) : {parts: [], short: 0};
+      if(plan.parts.length > 1 && plan.short === 0){
+        allocHint.style.display = 'block';
+        allocHint.textContent = `This sale will be split across batches, oldest first: ${describeParts(plan.parts)}.`;
+      } else { allocHint.style.display = 'none'; allocHint.textContent = ''; }
+
+      // Suggest (never force) the Volume tier for 5+ paddles when Standard is selected.
+      const qty = parseInt(qtyInput.value, 10);
+      if(qty >= VOLUME_MIN_QTY && tier === 'standard'){
+        hint.style.display = 'block';
+        hint.innerHTML = `${VOLUME_MIN_QTY}+ paddles in one purchase qualifies for Volume pricing (${money(PRICE.volume)}). <a href="#" id="applyVolume" style="color:var(--blue-text);font-weight:600;">Use Volume tier</a>`;
+        document.getElementById('applyVolume').onclick = (ev)=>{ ev.preventDefault(); priceSel.value = 'volume'; refreshTier(); };
+      } else {
+        hint.style.display = 'none';
+        hint.innerHTML = '';
+      }
+    };
+    priceSel.onchange = refreshTier;
+    skuSel.onchange = refreshTier;
+    qtyInput.oninput = refreshTier;
+    refreshTier();
+  }
+  if(document.getElementById('payf_box')){
+    const paidInput = document.getElementById('f_paid'), soldSel = document.getElementById('f_soldby');
+    const recvFor = () => PARTNERS.includes(soldSel.value) ? soldSel.value : (PARTNERS.includes(currentUser) ? currentUser : PARTNERS[0]);
+    const statusSel = document.getElementById('f_status');
+    const paySync = wirePayment('payf', () => (statusSel.value === 'Paid' || statusSel.value === 'Partial') ? 1 : (parseFloat(paidInput.value || 0) || 0), recvFor, () => true);
+    ['input', 'change'].forEach(ev => document.getElementById('saleForm').addEventListener(ev, () => setTimeout(paySync, 0)));
+  }
+  const soldBySel = document.getElementById('f_soldby');
+  if(soldBySel){
+    soldBySel.onchange = ()=>{
+      document.getElementById('ambNameField').style.display = soldBySel.value === '__ambassador' ? 'block' : 'none';
+    };
+  }
+
+  // Only one panel (delete-confirm / edit-gate / edit-form) is ever open per
+  // sale row at a time, to avoid the confusing overlapping state that can
+  // happen if a click lands ambiguously between two adjacent icon buttons.
+  function closeItemPanels(id){
+    const del = document.getElementById('delConfirm-' + id);
+    const gate = document.getElementById('editGate-' + id);
+    const form = document.getElementById('editForm-' + id);
+    const view = document.getElementById('view-' + id);
+    if(del) del.style.display = 'none';
+    if(gate) gate.style.display = 'none';
+    if(form) form.style.display = 'none';
+    if(view) view.style.display = 'block';
+  }
+
+  document.querySelectorAll('.proof-chip').forEach(b => { b.onclick = () => openProof(b.dataset.path); });
+  document.querySelectorAll('[data-lock]').forEach(b => { b.onclick = lockDevice; });
+  document.querySelectorAll('.btn-delete-trigger').forEach(btn=>{
+    btn.onclick = ()=>{
+      const id = btn.dataset.id;
+      const panel = document.getElementById('delConfirm-' + id);
+      const wasOpen = panel && panel.style.display !== 'none';
+      closeItemPanels(id);
+      if(panel) panel.style.display = wasOpen ? 'none' : 'flex';
+    };
+  });
+  document.querySelectorAll('.btn-delete-cancel').forEach(btn=>{
+    btn.onclick = ()=>{
+      const panel = document.getElementById('delConfirm-' + btn.dataset.id);
+      if(panel) panel.style.display = 'none';
+    };
+  });
+  document.querySelectorAll('.btn-delete-confirm').forEach(btn=>{
+    btn.onclick = async ()=>{
+      const id = btn.dataset.id;
+      const pinInput = document.getElementById('delPin-' + id);
+      const errBox = document.getElementById('delErr-' + id);
+      const pin = (pinInput && pinInput.value) || savedPin();
+      if(errBox) errBox.innerHTML = '';
+      if(!pin){ if(errBox) errBox.innerHTML = '<div class="error">Enter the PIN.</div>'; return; }
+      if(remittedIds().has(String(id))){ if(errBox) errBox.innerHTML = '<div class="error">This sale is covered by a remit, so it cannot be deleted.</div>'; return; }
+      btn.disabled = true;
+      const ok = await deleteSale(id, pin);
+      btn.disabled = false;
+      if(!ok){
+        if(errBox) errBox.innerHTML = '<div class="error">Incorrect PIN.' + forgetIfSaved(!!(pinInput && pinInput.value)) + '</div>';
+        return;
+      }
+      maybeRemember('delRem-' + id, pin);
+      showToast('Sale deleted');
+      render();
+    };
+  });
+
+  document.querySelectorAll('.btn-edit-trigger').forEach(btn=>{
+    btn.onclick = ()=>{
+      const id = btn.dataset.id;
+      const gate = document.getElementById('editGate-' + id);
+      const wasOpen = gate && gate.style.display !== 'none';
+      closeItemPanels(id);
+      if(gate) gate.style.display = wasOpen ? 'none' : 'flex';
+    };
+  });
+  document.querySelectorAll('.btn-editgate-cancel').forEach(btn=>{
+    btn.onclick = ()=>{
+      const gate = document.getElementById('editGate-' + btn.dataset.id);
+      if(gate) gate.style.display = 'none';
+    };
+  });
+  document.querySelectorAll('.btn-editgate-confirm').forEach(btn=>{
+    btn.onclick = ()=>{
+      const id = btn.dataset.id;
+      const pinInput = document.getElementById('editGatePin-' + id);
+      const errBox = document.getElementById('editGateErr-' + id);
+      if(errBox) errBox.innerHTML = '';
+      if(!savedPin() && (!pinInput || !pinInput.value)){ if(errBox) errBox.innerHTML = '<div class="error">Enter the PIN.</div>'; return; }
+      // This first PIN entry just unlocks the edit form — it is not verified
+      // against the database yet. The real check happens on Save, via the
+      // UPDATE RLS policy, using the PIN entered there.
+      document.getElementById('editGate-' + id).style.display = 'none';
+      document.getElementById('view-' + id).style.display = 'none';
+      document.getElementById('editForm-' + id).style.display = 'block';
+    };
+  });
+  document.querySelectorAll('.btn-edit-cancel').forEach(btn=>{
+    // Cancel discards any unsaved changes: re-render so the form reopens with the saved values.
+    btn.onclick = ()=> render();
+  });
+  document.querySelectorAll('.btn-edit-save').forEach(btn=>{
+    btn.onclick = async ()=>{
+      const id = btn.dataset.id;
+      const errBox = document.getElementById('editSaveErr-' + id);
+      const fail = (msg)=>{ btn.disabled = false; errBox.innerHTML = `<div class="error">${msg}</div>`; };
+      errBox.innerHTML = '';
+
+      const group = document.getElementById('editSku-' + id).value;   // the paddle; the batch is assigned below
+      const qty = parseInt(document.getElementById('editQty-' + id).value, 10);
+      const tierKey = document.getElementById('editTier-' + id).value;
+      const typedPrice = round2(parseFloat(document.getElementById('editPrice-' + id).value));
+      const customer = document.getElementById('editCustomer-' + id).value.trim();
+      const channel = document.getElementById('editChannel-' + id).value.trim();
+      const soldBy = document.getElementById('editSoldby-' + id).value.trim();
+      const status = document.getElementById('editStatus-' + id).value;
+      const paidTyped = parseFloat(document.getElementById('editPaid-' + id).value || 0);
+      const pin = pinValue('editSavePin-' + id);
+      const typedPin = !!document.getElementById('editSavePin-' + id).value;
+
+      if(!GROUPS.includes(group)){ fail('Choose a paddle.'); return; }
+      if(!qty || qty < 1){ fail('Enter a valid quantity.'); return; }
+      if(tierKey !== 'cost' && (!typedPrice || typedPrice <= 0)){ fail('Enter a valid price.'); return; }
+      if(!customer){ fail('Enter the customer name.'); return; }
+      if(!soldBy){ fail('Enter who sold it.'); return; }
+      if(!pin){ fail('Enter the PIN.'); return; }
+
+      btn.disabled = true;
+      // Re-read sales so stock (and the batch assignment that depends on it) is current.
+      try{ await refreshSalesFromDb(); }
+      catch(e){ fail(describeSubmitError(e, 'check current stock')); return; }
+      const sale = state.sales.find(x => String(x.id) === String(id));
+      if(!sale){ fail('This sale is no longer in the list — reload and try again.'); return; }
+
+      // Same paddle: the sale stays in its own batch (existing sales aren't re-assigned) and only any overflow moves
+      // on to the next batch. Different paddle: the oldest-batch-first assignment is re-run for the new paddle.
+      const plan = planEdit(sale, group, qty);
+      if(plan.short > 0 || !plan.main){ fail(`Only ${qty - plan.short} left in stock for this paddle.`); return; }
+      const parts = [plan.main, ...plan.extras];
+      const unitFor = row => tierKey === 'cost' ? round2(row.landedCost) : typedPrice;   // at-cost = each batch's own cost
+      const partTotals = parts.map(p => round2(p.qty * unitFor(p.row)));
+      const grandTotal = round2(partTotals.reduce((a, b) => a + b, 0));
+      // A sale marked Paid always records its full total as paid; otherwise it can't exceed the total.
+      const paidTotal = status === 'Paid' ? grandTotal : Math.max(0, Math.min(round2(paidTyped || 0), grandTotal));
+      let paidLeft = paidTotal;
+      const partPaid = parts.map((p, i)=>{
+        const share = i === parts.length - 1 ? round2(paidLeft) : round2(grandTotal > 0 ? paidTotal * partTotals[i] / grandTotal : 0);
+        paidLeft = round2(paidLeft - share);
+        return share;
+      });
+
+      // A sale saved before price tiers existed has no tier. Leave it blank unless the tier or price was changed.
+      const mainUnit = unitFor(plan.main.row);
+      let tierLabel = TIER_LABELS[tierKey];
+      if(!sale.priceTier && tierKey === 'custom' && mainUnit === round2(sale.unitPrice)) tierLabel = '';
+
+      // "After" snapshot for the change list / History: the whole sale, even if part of it moved to another batch.
+      const next = {...sale, skuCode: plan.main.row.code, skuName: plan.main.row.name, qty, unitPrice: mainUnit,
+                    total: grandTotal, customer, channel, soldBy, status, paid: paidTotal, priceTier: tierLabel};
+      // Payment proof. Required when money was paid on a sale created after proof tracking started, or when this edit
+      // creates a new row (overflow to another batch) that has money on it. Older sales can add it, but don't have to.
+      const payKey = 'pay' + id;
+      const extraPaid = partPaid.slice(1).some(x => x > 0);
+      let pay = {none: true};
+      if(proofReady){
+        pay = readPayment(payKey, {required: paidTotal > 0 && (isNewSale(sale) || extraPaid), existing: sale});
+        if(pay.error){ fail(pay.error); return; }
+        if(pay.fields && paidTotal <= 0) pay = {none: true};
+        if(pay.fields && pay.fields.payment_ref){
+          const owner = findRefOwner(pay.fields.payment_ref, sale);
+          if(owner){ fail(refTakenMsg(owner)); return; }
+        }
+        if(pay.fields){
+          Object.assign(next, {paymentMethod: pay.fields.payment_method, paymentRef: pay.fields.payment_ref || '', paidTo: pay.fields.paid_to,
+            receivedBy: pay.fields.received_by || '', proofPath: pay.cash ? '' : (pay.blob ? '(new photo)' : sale.proofPath)});
+        }
+      }
+      if(!diffSale(sale, next).length){ fail('No changes to save.'); return; }
+      let newPath = null;
+      if(pay.fields && pay.blob){
+        try{ newPath = await uploadProof('sales', pay.blob, pin); }
+        catch(ex){ fail(describeUploadError(ex) + forgetIfSaved(typedPin)); return; }
+      }
+      const proofAtIso = new Date().toISOString();
+      const finalPath = pay.fields ? (pay.cash ? null : (newPath || sale.proofPath || null)) : null;
+      if(pay.fields) next.proofPath = finalPath || '';
+
+      const rowFields = (p, i)=>({ sku_code: p.row.code, paddle_name: p.row.name, qty: p.qty, unit_price: unitFor(p.row),
+        total: partTotals[i], customer, channel, sold_by: soldBy, status, amount_paid: partPaid[i],
+        ...payColsFor(pay, finalPath, newPath ? proofAtIso : (sale.proofAt || null), i) });
+      const changes = rowFields(parts[0], 0);
+      if(tierLabel !== '' || sale.priceTier) changes.price_tier = tierLabel || null;   // an untouched tier-less sale stays untouched
+      const extraInserts = parts.slice(1).map((p, i) => ({date: sale.date, ...rowFields(p, i + 1), price_tier: tierLabel || null}));
+      const autoSplit = parts.length > 1
+        ? {parts: parts.map(p => ({code: p.row.code, batch: p.row.batch, order: p.row.order, qty: p.qty, unitPrice: unitFor(p.row)}))}
+        : undefined;
+
+      const res = await updateSale(id, changes, pin, {extraInserts, auditNext: autoSplit ? {...next, autoSplit} : next});
+      btn.disabled = false;
+      if(!res.ok){
+        if(newPath) await removeProof(newPath, pin);
+        fail(res.reason === 'pin' ? 'Incorrect PIN.' + forgetIfSaved(typedPin) : describeSubmitError(res.error, 'save the changes'));
+        return;
+      }
+      maybeRemember('editRem-' + id, pin);
+      delete pendingProof[payKey];
+      showToast(parts.length > 1 ? 'Sale updated — split across batches' : 'Sale updated');
+      render();
+    };
+  });
+
+  const form = document.getElementById('saleForm');
+  if(form){
+    form.onsubmit = async (e)=>{
+      e.preventDefault();
+      const errBox = document.getElementById('formError');
+      errBox.innerHTML = '';
+      if(!currentUser){
+        errBox.innerHTML = '<div class="error">Select your name at the top before logging a sale.</div>';
+        return;
+      }
+      const group = document.getElementById('f_sku').value;   // the paddle; the batch is assigned below
+      const qty = parseInt(document.getElementById('f_qty').value, 10);
+      const tierKey = document.getElementById('f_price').value;
+      const customPrice = document.getElementById('f_customPrice').value;
+      // Fixed and custom tiers share one unit price. "At landed cost" is priced per batch (each batch's own cost), below.
+      const sharedUnitPrice = tierKey === 'custom' ? round2(parseFloat(customPrice)) : (tierKey === 'cost' ? null : PRICE[tierKey]);
+      const priceTier = TIER_LABELS[tierKey] || '';
+      const customer = document.getElementById('f_customer').value.trim();
+      const channel = document.getElementById('f_channel').value.trim();
+      let soldBy = document.getElementById('f_soldby').value;
+      const ambName = document.getElementById('f_ambname').value.trim();
+      const status = document.getElementById('f_status').value;
+      const paidRaw = document.getElementById('f_paid').value;
+      const paid = (status === 'Paid' && !paidRaw) ? Infinity : parseFloat(paidRaw || 0);
+      const pin = pinValue('f_pin');
+      const typedPin = !!document.getElementById('f_pin').value;
+
+      if(!qty || qty < 1){ errBox.innerHTML = '<div class="error">Enter a valid quantity.</div>'; return; }
+      if(tierKey !== 'cost' && (!sharedUnitPrice || sharedUnitPrice <= 0)){ errBox.innerHTML = '<div class="error">Enter a valid price.</div>'; return; }
+      if(!customer){ errBox.innerHTML = '<div class="error">Enter the customer name.</div>'; return; }
+      if(soldBy === '__ambassador'){
+        if(!ambName){ errBox.innerHTML = '<div class="error">Enter the ambassador name.</div>'; return; }
+        soldBy = ambName;
+      }
+      if(!pin){ errBox.innerHTML = '<div class="error">Enter the access PIN.</div>'; return; }
+      if(!groupRows(group).length){ errBox.innerHTML = '<div class="error">Choose a paddle.</div>'; return; }
+      // Money paid means proof is needed (method, who it was paid to, reference and image; cash needs neither reference nor image).
+      const pay = proofReady ? readPayment('payf', {required: paid > 0, existing: null}) : {none: true};
+      if(pay.error){ errBox.innerHTML = `<div class="error">${pay.error}</div>`; return; }
+
+      const submitBtn = form.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
+
+      // Stock may have changed since this page loaded (another partner may have sold), and the batch
+      // assignment depends on it — so re-read sales first.
+      try{ await refreshSalesFromDb(); }
+      catch(e){
+        submitBtn.disabled = false;
+        errBox.innerHTML = `<div class="error">${describeSubmitError(e, 'check current stock')}</div>`;
+        return;
+      }
+
+      if(pay.fields && pay.fields.payment_ref){
+        const owner = findRefOwner(pay.fields.payment_ref, null);
+        if(owner){ submitBtn.disabled = false; errBox.innerHTML = `<div class="error">${refTakenMsg(owner)}</div>`; return; }
+      }
+      // Oldest received batch first (demo units and not-yet-received paddles are never used).
+      const plan = allocateFifo(group, qty);
+      if(plan.short > 0){
+        submitBtn.disabled = false;
+        errBox.innerHTML = `<div class="error">Only ${qty - plan.short} left in stock for this paddle.</div>`;
+        return;
+      }
+      const unitFor = row => tierKey === 'cost' ? round2(row.landedCost) : sharedUnitPrice;
+      const partTotals = plan.parts.map(p => round2(p.qty * unitFor(p.row)));
+      const grandTotal = round2(partTotals.reduce((a, b) => a + b, 0));
+      const paidTotal = Math.min(paid, grandTotal);
+      // Amount paid is split across the rows in proportion to each row's value (which is the same as by units
+      // whenever the unit price is the same); the last row takes any rounding remainder.
+      let paidLeft = paidTotal;
+      let proofPath = null;
+      if(pay.fields && pay.blob && paidTotal > 0){
+        try{ proofPath = await uploadProof('sales', pay.blob, pin); }
+        catch(ex){ submitBtn.disabled = false; errBox.innerHTML = `<div class="error">${describeUploadError(ex)}${forgetIfSaved(typedPin)}</div>`; return; }
+      }
+      const proofAtIso = new Date().toISOString();
+      const rowsToInsert = plan.parts.map((p, i)=>{
+        const isLast = i === plan.parts.length - 1;
+        const share = isLast ? round2(paidLeft) : round2(grandTotal > 0 ? paidTotal * partTotals[i] / grandTotal : 0);
+        paidLeft = round2(paidLeft - share);
+        return {
+          date: today(), sku_code: p.row.code, paddle_name: p.row.name,
+          qty: p.qty, unit_price: unitFor(p.row), total: partTotals[i], customer, channel,
+          sold_by: soldBy, status, amount_paid: share,
+          price_tier: priceTier,
+          access_code: pin,
+          ...(paidTotal > 0 ? payColsFor(pay, proofPath, proofAtIso, i) : {})
+        };
+      });
+
+      let data, error;
+      try{
+        // One request for every row, so a split sale is saved completely or not at all.
+        const result = await supabaseClient
+          .from('sales')
+          .insert(rowsToInsert)
+          .select(SALE_COLUMNS);
+        data = result.data; error = result.error;
+      }catch(e){
+        // A thrown exception (rather than a returned {error}) usually means
+        // the request never reached Supabase at all — e.g. no network,
+        // DNS failure, or the request timed out client-side.
+        error = e;
+      }
+
+      submitBtn.disabled = false;
+
+      if(error){
+        if(proofPath) await removeProof(proofPath, pin);
+        errBox.innerHTML = `<div class="error">${describeSubmitError(error)}${error.code === '42501' ? forgetIfSaved(typedPin) : ''}</div>`;
+        return;
+      }
+      maybeRemember('f_rem', pin);
+      delete pendingProof.payf;
+
+      (data || []).forEach(r => state.sales.push(rowToSale(r)));
+      recomputeInventory();
+
+      // A sale that had to be split across batches is recorded in History.
+      const wasSplit = plan.parts.length > 1 && data && data.length;
+      if(wasSplit){
+        const snap = {id: data[0].id, skuCode: plan.parts[0].row.code, skuName: groupName(group), qty, unitPrice: rowsToInsert[0].unit_price,
+          total: grandTotal, customer, channel, soldBy, status, paid: paidTotal, priceTier};
+        const autoSplit = {parts: plan.parts.map((p, i) => ({code: p.row.code, batch: p.row.batch, order: p.row.order, qty: p.qty, unitPrice: rowsToInsert[i].unit_price}))};
+        await logAudit('edit', snap, {previous: null, next: {...snap, autoSplit}});
+        state.history.unshift({id: 'local-' + Date.now(), action: 'edit', saleId: snap.id, skuCode: snap.skuCode, skuName: snap.skuName, qty,
+          unitPrice: snap.unitPrice, total: grandTotal, customer, channel, soldBy, status, paid: paidTotal,
+          changedBy: currentUser || 'Unknown', changedAt: new Date().toISOString(), previousValues: null, newValues: {...snap, autoSplit}});
+      }
+      showToast(wasSplit ? 'Sale logged — split across batches' : 'Sale logged');
+      activeTab = 'overview';
+      render();
+    };
+  }
+}
+
+// =====================================================================================================
+//  PROOF OF PAYMENT, REMITS, "REMEMBER THIS DEVICE"
+// =====================================================================================================
+// ---- Remember this device -------------------------------------------------------------------------
+// When "Remember this device" is ticked after a PIN that worked, this is stored in this browser's localStorage:
+//   key  hpp_unlock   value  {"pin":"<the PIN as typed>","exp":<timestamp 30 days ahead>}
+// It is plain text (the database needs the PIN on every save). "Lock" deletes it. It expires on its own after 30 days.
+const PIN_KEY = 'hpp_unlock';
+const PIN_DAYS = 30;
+function savedPin(){
+  try{
+    const o = JSON.parse(localStorage.getItem(PIN_KEY) || 'null');
+    if(o && o.pin && o.exp > Date.now()) return String(o.pin);
+    if(o) localStorage.removeItem(PIN_KEY);
+  }catch(e){}
+  return '';
+}
+function rememberPin(pin){
+  try{ localStorage.setItem(PIN_KEY, JSON.stringify({pin, exp: Date.now() + PIN_DAYS * 864e5})); }catch(e){}
+  refreshPinUi();
+}
+function clearSavedPin(){ try{ localStorage.removeItem(PIN_KEY); }catch(e){} refreshPinUi(); }
+function lockDevice(){ clearSavedPin(); showToast('Locked. The PIN is forgotten on this device.'); }
+// What was typed wins; otherwise the remembered PIN.
+function pinValue(inputId){ const el = document.getElementById(inputId); return (el && el.value) || savedPin(); }
+function maybeRemember(checkId, pin){ const c = document.getElementById(checkId); if(c && c.checked && pin) rememberPin(pin); }
+// If a remembered PIN was the one rejected, forget it so the PIN box comes back.
+function forgetIfSaved(typedAnything){
+  if(!typedAnything && savedPin()){ clearSavedPin(); return ' Your remembered PIN no longer works and was cleared. Enter the PIN again.'; }
+  return '';
+}
+function refreshPinUi(){
+  const on = !!savedPin();
+  document.querySelectorAll('[data-pin-field]').forEach(el => { el.style.display = on ? 'none' : ''; });
+  document.querySelectorAll('[data-pin-note]').forEach(el => { el.style.display = on ? '' : 'none'; });
+  const lb = document.getElementById('lockBtn'); if(lb) lb.style.display = on ? '' : 'none';
+}
+const REMEMBER_LABEL = 'Remember this device for 30 days';
+const rememberHtml = (id) => `<label class="remember" data-pin-field><input type="checkbox" id="${id}"> ${REMEMBER_LABEL}</label>`;
+
+// ---- Data: payment columns, remits ----------------------------------------------------------------
+const PAY_METHODS = ['Cash','GCash','BPI','GoTyme','BDO','UnionBank','Other'];
+// Sales created on or after this need payment proof when money was paid. Keep it the same day the SQL is run.
+const PROOF_REQUIRED_FROM = '2026-11-09T00:00:00+08:00';
+let remitsReady = true;
+state.remits = []; state.remitLinks = [];
+function isNewSale(s){ const t = new Date(s.createdAt || s.date); return !isNaN(t) && t >= new Date(PROOF_REQUIRED_FROM); }
+function remittedIds(){ return new Set(state.remitLinks.map(l => String(l.sale_id))); }
+function baseRef(r){ return String(r || '').replace(/\s*·\s*part\s*\d+$/i, '').trim(); }
+function findRefOwner(ref, except){
+  const key = normText(baseRef(ref)).trim();
+  if(!key) return null;
+  return state.sales.find(o => o.paymentRef && normText(baseRef(o.paymentRef)).trim() === key
+    && !(except && (String(o.id) === String(except.id) || (except.proofPath && o.proofPath === except.proofPath)))) || null;
+}
+const refTakenMsg = (o) => `That reference is already used by the sale to ${o.customer} on ${o.date}.`;
+async function loadRemits(){
+  try{
+    const a = await supabaseClient.from('remits').select('id,partner,amount,remit_date,reference,proof_path,note,created_at').order('created_at', {ascending: false});
+    if(a.error) throw a.error;
+    const b = await supabaseClient.from('remit_sales').select('remit_id,sale_id');
+    if(b.error) throw b.error;
+    state.remits = a.data || []; state.remitLinks = b.data || []; remitsReady = true;
+  }catch(e){ remitsReady = false; state.remits = []; state.remitLinks = []; }
+}
+// Money a partner collected, handed over, and still holds. Only sales logged with "Paid to: Partner" count.
+function partnerMoney(p){
+  const rows = state.sales.filter(s => s.paidTo === 'Partner' && s.receivedBy === p && s.paid > 0);
+  const linked = remittedIds();
+  const collected = rows.reduce((a, s) => a + (+s.paid || 0), 0);
+  const remitted = state.remits.filter(r => r.partner === p).reduce((a, r) => a + (+r.amount || 0), 0);
+  const cash = rows.filter(s => s.paymentMethod === 'Cash' && !linked.has(String(s.id))).reduce((a, s) => a + (+s.paid || 0), 0);
+  return {collected, remitted, left: collected - remitted, cash};
+}
+function payChips(s){
+  if(!(s.paid > 0) || !s.paymentMethod) return '';
+  const done = remittedIds().has(String(s.id));
+  let h = ` <span class="badge batch">${esc(s.paymentMethod)}</span>`;
+  if(!REMITS_ON){
+    if(s.paidTo === 'Honolulu account') h += ' <span class="badge paid">Honolulu account</span>';
+    else if(s.paidTo === 'Partner' && s.receivedBy) h += ` <span class="badge batch">Received by ${esc(s.receivedBy)}</span>`;
+  }
+  else if(s.paymentMethod === 'Cash') h += done ? ' <span class="badge paid">Cash, remitted</span>' : ' <span class="badge pending">Cash, not yet remitted</span>';
+  else if(s.paidTo === 'Honolulu account') h += ' <span class="badge paid">Honolulu account</span>';
+  else if(s.paidTo === 'Partner') h += done ? ' <span class="badge paid">Remitted</span>' : ' <span class="badge pending">To remit</span>';
+  if(s.proofPath) h += ` <button type="button" class="chip proof-chip" data-path="${esc(s.proofPath)}">Proof</button>`;
+  return h;
+}
+
+// ---- Photos: camera / gallery, compressed to JPEG in the browser -----------------------------------
+const pendingProof = {};   // key -> {blob, url, size}. Kept in memory until the save works, so a failed save doesn't lose the photo.
+function kb(n){ return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+function compressImage(file){
+  return new Promise((resolve, reject) => {
+    if(file.size > 40 * 1048576){ reject(new Error('too-big')); return; }
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      try{
+        const sc = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.max(1, Math.round(img.naturalWidth * sc)), h = Math.max(1, Math.round(img.naturalHeight * sc));
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+        c.toBlob(b => { URL.revokeObjectURL(url); b ? resolve(b) : reject(new Error('decode')); }, 'image/jpeg', 0.7);
+      }catch(e){ URL.revokeObjectURL(url); reject(new Error('decode')); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+    img.src = url;
+  });
+}
+function proofPickerHtml(k, label){
+  return `<div class="field" id="${k}_fileF"><label>${label || 'Proof image'}</label>
+    <div class="pick-btns">
+      <button type="button" class="btn btn-grey" id="${k}_cam">Take photo</button>
+      <button type="button" class="btn btn-grey" id="${k}_gal">Choose from gallery</button>
+    </div>
+    <input type="file" accept="image/*" capture="environment" id="${k}_fileCam" class="vh" tabindex="-1" aria-label="Take photo">
+    <input type="file" accept="image/*" id="${k}_fileGal" class="vh" tabindex="-1" aria-label="Choose from gallery">
+    <a href="#" class="help-link" id="${k}_helpL">Can't open the camera or gallery?</a>
+    <div class="help-box" id="${k}_help" style="display:none;"><ol>
+      <li>The first time you tap Take photo, your phone asks for camera access. Tap Allow.</li>
+      <li>If you tapped Don't Allow before, open Settings, find Safari (or the Honolulu app, if you added it to the Home Screen), allow Camera and Photos, then reload this page.</li>
+      <li>Or take a screenshot of the receipt first, then use Choose from gallery.</li>
+    </ol></div>
+    <div class="proof-prev" id="${k}_prev"></div>
+    <div class="error" id="${k}_pickErr"></div></div>`;
+}
+function renderPickPreview(k, savedNote){
+  const prev = document.getElementById(k + '_prev'); if(!prev) return;
+  const p = pendingProof[k];
+  if(p){
+    prev.innerHTML = `<img src="${p.url}" alt="Photo preview"><div class="prev-row"><span class="sku">JPEG · ${kb(p.size)}</span><button type="button" class="btn-cancel-text" id="${k}_rm">Remove</button></div>`;
+    document.getElementById(k + '_rm').onclick = () => { URL.revokeObjectURL(p.url); delete pendingProof[k]; renderPickPreview(k, savedNote); };
+  } else prev.innerHTML = savedNote ? `<div class="hint">${savedNote}</div>` : '';
+}
+function wireProofPicker(k, savedNote){
+  const $ = n => document.getElementById(k + '_' + n); if(!$('cam')) return;
+  const err = $('pickErr');
+  const take = async (file) => {
+    err.textContent = '';
+    if(!file) return;
+    try{
+      const blob = await compressImage(file);
+      if(pendingProof[k]) URL.revokeObjectURL(pendingProof[k].url);
+      pendingProof[k] = {blob, url: URL.createObjectURL(blob), size: blob.size};
+      renderPickPreview(k, savedNote);
+    }catch(e){
+      err.textContent = e.message === 'too-big' ? 'That file is too large (over 40 MB). Take a new photo or a screenshot.'
+        : "Couldn't read that photo. Try Choose from gallery, or take a screenshot of the receipt first.";
+    }
+  };
+  $('cam').onclick = () => { $('fileCam').value = ''; $('fileCam').click(); };
+  $('gal').onclick = () => { $('fileGal').value = ''; $('fileGal').click(); };
+  $('fileCam').onchange = () => take($('fileCam').files[0]);
+  $('fileGal').onchange = () => take($('fileGal').files[0]);
+  $('helpL').onclick = (ev) => { ev.preventDefault(); const h = $('help'); h.style.display = h.style.display === 'none' ? 'block' : 'none'; };
+  renderPickPreview(k, savedNote);
+}
+function pinClientFor(pin){
+  return window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {global: {headers: {'x-pin': pin}}, auth: {persistSession: false, autoRefreshToken: false}});
+}
+async function uploadProof(folder, blob, pin){
+  const id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2);
+  const path = `${folder}/${id}.jpg`;
+  const { error } = await pinClientFor(pin).storage.from('proofs').upload(path, blob, {contentType: 'image/jpeg', upsert: false});
+  if(error) throw error;
+  return path;
+}
+async function removeProof(path, pin){ try{ await pinClientFor(pin).storage.from('proofs').remove([path]); }catch(e){} }
+// The real reason an upload failed, in plain words.
+function describeUploadError(e){
+  const m = String((e && (e.message || e.error || e.statusCode)) || e || '').toLowerCase();
+  if(navigator.onLine === false || m.includes('failed to fetch') || m.includes('network') || m.includes('load failed') || m.includes('timeout'))
+    return "Couldn't upload the photo: you look offline. Check your connection and tap save again. Your form and photo are still here.";
+  if(m.includes('exceed') || m.includes('too large') || m.includes('413') || m.includes('maximum'))
+    return "Couldn't upload the photo: it is too large (the limit is 5 MB). Remove it and add a smaller one.";
+  if(m.includes('row-level security') || m.includes('policy') || m.includes('unauthorized') || m.includes('403'))
+    return "Couldn't upload the photo: not allowed. Check the PIN. If the PIN is right, the storage setup (the SQL step) may not be finished.";
+  if(m.includes('mime') || m.includes('invalid') ) return "Couldn't upload the photo: it isn't a JPEG. Remove it and add it again.";
+  return `Couldn't upload the photo (${(e && e.message) || 'unknown error'}). Your form and photo are still here.`;
+}
+
+// ---- Payment fields (Log a sale and Edit) ---------------------------------------------------------
+function paymentFieldsHtml(k, s){
+  if(!proofReady) return '';
+  s = s || {};
+  const m = s.paymentMethod || '', pt = s.paidTo || '';
+  const saved = s.proofPath ? 'A proof is already saved. Add a new photo only to replace it.' : '';
+  return `<div class="pay-box" id="${k}_box" style="display:none;">
+    <div class="pay-title">Payment proof</div>
+    <div class="row2">
+      <div class="field"><label>Payment method</label><select id="${k}_method"><option value="">Select</option>${PAY_METHODS.map(x => `<option ${x === m ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label>Paid to</label><select id="${k}_to"><option value="">Select</option><option ${pt === 'Honolulu account' ? 'selected' : ''}>Honolulu account</option><option ${pt === 'Partner' ? 'selected' : ''}>Partner</option></select></div>
+    </div>
+    <div class="field" id="${k}_recvF" style="display:none;"><label>Received by</label><select id="${k}_recv">${PARTNERS.map(p => `<option ${p === (s.receivedBy || '') ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
+    <div class="field" id="${k}_refF"><label>Reference number</label><input type="text" id="${k}_ref" value="${esc(baseRef(s.paymentRef))}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    ${proofPickerHtml(k, 'Proof image')}
+    <div class="hint" id="${k}_note"></div>
+    <div class="error" id="${k}_err"></div>
+  </div><span data-saved-note="${k}" hidden>${esc(saved)}</span>`;
+}
+// Shows the box when money was paid and keeps the fields in step. getPaid() returns the amount paid so far.
+function wirePayment(k, getPaid, getRecv, isRequired){
+  const $ = n => document.getElementById(k + '_' + n), box = $('box');
+  if(!box) return () => {};
+  const noteEl = document.querySelector(`[data-saved-note="${k}"]`);
+  wireProofPicker(k, noteEl ? noteEl.textContent : '');
+  const sync = () => {
+    box.style.display = (getPaid() > 0) ? 'block' : 'none';
+    const to = $('to').value, method = $('method').value, cash = method === 'Cash';
+    $('recvF').style.display = (to === 'Partner' || cash) ? 'block' : 'none';
+    $('refF').style.display = $('fileF').style.display = cash ? 'none' : 'block';
+    const req = isRequired() ? 'Required for this sale. ' : 'Optional for this older sale. ';
+    $('note').textContent = req + (cash ? 'Cash is recorded as received by the partner.'
+      : (to === 'Honolulu account' ? 'The customer paid the Honolulu BPI account directly. Upload the transfer screenshot.'
+      : (to === 'Partner' ? 'A partner received it. Upload the transfer screenshot.' : '')));
+  };
+  $('method').onchange = () => { if($('method').value === 'Cash') $('to').value = 'Partner'; if(!$('recv').value) $('recv').value = getRecv(); sync(); };
+  $('to').onchange = () => { if($('to').value === 'Honolulu account') $('method').value = 'BPI'; sync(); };
+  if(!$('recv').value) $('recv').value = getRecv();
+  sync();
+  return sync;
+}
+// Reads and checks the payment fields. Returns {none:true}, {error}, or {fields, blob, cash}.
+function readPayment(k, opt){
+  if(!proofReady || !document.getElementById(k + '_box')) return {none: true};
+  const $ = n => document.getElementById(k + '_' + n);
+  const method = $('method').value; let to = $('to').value;
+  const recv = $('recv').value, ref = $('ref').value.trim(), pend = pendingProof[k];
+  if(!opt.required && !method && !to) return {none: true};
+  if(!method) return {error: 'Choose how it was paid.'};
+  const cash = method === 'Cash';
+  if(cash) to = 'Partner';
+  if(!to) return {error: 'Choose who it was paid to.'};
+  if(to === 'Honolulu account' && cash) return {error: 'Cash cannot be paid to the Honolulu account.'};
+  if(to === 'Partner' && !recv) return {error: 'Choose which partner received it.'};
+  if(!cash){
+    if(!ref) return {error: 'Enter the reference number.'};
+    if(!pend && !(opt.existing && opt.existing.proofPath)) return {error: 'Add the proof image (Take photo or Choose from gallery).'};
+  }
+  return {fields: {payment_method: method, paid_to: to, received_by: to === 'Partner' ? recv : null, payment_ref: cash ? null : ref}, blob: cash ? null : (pend ? pend.blob : null), cash};
+}
+// Fills the payment columns for row i of a (possibly split) sale. Split rows get "ref · part 2" so the reference stays unique.
+function payColsFor(pay, path, atIso, i){
+  if(!pay || !pay.fields) return {};
+  const f = pay.fields;
+  return {payment_method: f.payment_method, paid_to: f.paid_to, received_by: f.received_by,
+    payment_ref: f.payment_ref ? (i === 0 ? f.payment_ref : `${f.payment_ref} · part ${i + 1}`) : null,
+    proof_path: pay.cash ? null : path, proof_at: pay.cash ? null : atIso};
+}
+
+// ---- Proof viewer (private images need the PIN) ---------------------------------------------------
+async function openProof(path){
+  const m = document.getElementById('proofModal'), body = m.querySelector('.pm-body');
+  m.style.display = 'flex';
+  const show = async (pin, rememberIt) => {
+    body.innerHTML = '<div class="hint">Loading the proof...</div>';
+    let res; try{ res = await pinClientFor(pin).storage.from('proofs').createSignedUrl(path, 120); }catch(e){ res = {error: e}; }
+    if(res.error || !res.data){ return false; }
+    body.innerHTML = `<img src="${res.data.signedUrl}" alt="Payment proof">`;
+    if(rememberIt) rememberPin(pin);
+    return true;
+  };
+  const ask = (msg) => {
+    body.innerHTML = `<div class="field"><label>PIN to view</label><input type="password" id="pmPin" inputmode="numeric" placeholder="Enter the PIN"></div>
+      <label class="remember"><input type="checkbox" id="pmRem"> ${REMEMBER_LABEL}</label>
+      <div class="error" id="pmErr">${msg || ''}</div><button type="button" class="primary" id="pmGo" style="margin-top:12px;">View proof</button>`;
+    document.getElementById('pmGo').onclick = async () => {
+      const pin = document.getElementById('pmPin').value;
+      if(!pin){ document.getElementById('pmErr').textContent = 'Enter the PIN.'; return; }
+      const ok = await show(pin, document.getElementById('pmRem').checked);
+      if(!ok) ask("Couldn't open the proof. Check the PIN, or the proof may have been removed.");
+    };
+  };
+  const pin = savedPin();
+  if(pin){ const ok = await show(pin, false); if(!ok){ clearSavedPin(); ask('Your remembered PIN did not work and was cleared. Enter the PIN.'); } }
+  else ask('');
+}
+function closeProof(){ const m = document.getElementById('proofModal'); m.style.display = 'none'; m.querySelector('.pm-body').innerHTML = ''; }
+
+// ---- Remits tab -----------------------------------------------------------------------------------
+function unremittedFor(p){
+  const linked = remittedIds();
+  return state.sales.filter(s => s.paidTo === 'Partner' && s.receivedBy === p && s.paid > 0 && !linked.has(String(s.id)));
+}
+function renderRemits(){
+  if(!proofReady || !remitsReady){
+    return `<h2>Remits</h2><div class="nothing">Remits are not set up yet. Run the SQL block in Supabase, then reload this page.</div>`;
+  }
+  const defPartner = PARTNERS.includes(currentUser) ? currentUser : PARTNERS[0];
+  const stats = PARTNERS.map(p => { const m = partnerMoney(p); return `<div class="payout-card"><div class="name">${esc(p)}</div>${payStatsHtml(m)}</div>`; }).join('');
+  const sum = id => state.remitLinks.filter(l => l.remit_id === id).map(l => state.sales.find(s => String(s.id) === String(l.sale_id))).filter(Boolean);
+  const past = state.remits.length ? state.remits.map(r => {
+    const covered = sum(r.id), total = covered.reduce((a, s) => a + (+s.paid || 0), 0), diff = Math.round((+r.amount - total) * 100) / 100;
+    return `<tr><td class="mono" style="font-size:12px;">${esc(String(r.remit_date))}</td><td>${esc(r.partner)}</td><td class="num">${money(r.amount)}</td>
+      <td><span class="sku">${esc(r.reference)}</span></td><td>${covered.length} sale${covered.length === 1 ? '' : 's'}</td>
+      <td>${diff === 0 ? '<span class="badge paid">Matches</span>' : `<span class="badge pending">${diff > 0 ? 'Over' : 'Short'} ${money(Math.abs(diff))}</span>`}</td>
+      <td>${r.proof_path ? `<button type="button" class="chip proof-chip" data-path="${esc(r.proof_path)}">Proof</button>` : ''}</td>
+      <td style="white-space:normal;color:var(--text-2);">${esc(r.note || '')}</td></tr>`;
+  }).join('') : `<tr><td colspan="8" style="color:var(--text-3);">No remits yet.</td></tr>`;
+  return `
+    <h2>Remits</h2>
+    <p class="section-desc">A partner logs money handed to the company, and ticks the sales it covers.</p>
+    <div class="payout-grid" style="margin-top:0;margin-bottom:24px;">${stats}</div>
+    <form id="remitForm">
+      <div class="row2">
+        <div class="field"><label>Partner</label><select id="rm_partner">${PARTNERS.map(p => `<option ${p === defPartner ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
+        <div class="field"><label>Amount (<span class="peso">₱</span>)</label><input type="number" id="rm_amount" min="0" step="any" inputmode="decimal"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Date</label><input type="date" id="rm_date" value="${today()}"></div>
+        <div class="field"><label>Reference number</label><input type="text" id="rm_ref" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      </div>
+      ${proofPickerHtml('rm', 'Transfer screenshot')}
+      <div class="field"><label>Note (optional)</label><input type="text" id="rm_note"></div>
+      <div class="field"><label>Sales this covers</label><div id="rm_list"></div><div class="hint" id="rm_sum"></div></div>
+      <div class="field" data-pin-field><label>PIN</label><input type="password" id="rm_pin" placeholder="Enter access PIN" inputmode="numeric" data-pin-field>${rememberHtml('rm_rem')}</div>
+      <div class="hint" data-pin-note style="display:none;margin-bottom:12px;">Unlocked on this device.</div>
+      <div id="rm_err"></div>
+      <button type="submit" class="primary">Save remit</button>
+    </form>
+    <div class="section"><h2>Past remits</h2>
+      <div class="tbl-scroll"><table><thead><tr><th>Date</th><th>Partner</th><th>Amount</th><th>Reference</th><th>Covers</th><th>Check</th><th>Proof</th><th>Note</th></tr></thead><tbody>${past}</tbody></table></div>
+    </div>`;
+}
+function payStatsHtml(m){
+  return `<div class="pm-grid">
+    <div><span class="label">Collected</span><div class="pm-v">${money(m.collected)}</div></div>
+    <div><span class="label">Remitted</span><div class="pm-v">${money(m.remitted)}</div></div>
+    <div><span class="label">Left to remit</span><div class="pm-v">${money(m.left)}</div></div>
+    <div><span class="label">Cash not yet remitted</span><div class="pm-v">${money(m.cash)}</div></div></div>`;
+}
+function wireRemits(){
+  const form = document.getElementById('remitForm'); if(!form) return;
+  const $ = id => document.getElementById(id);
+  wireProofPicker('rm', '');
+  const list = $('rm_list'), sumEl = $('rm_sum');
+  const sumTicked = () => [...list.querySelectorAll('input:checked')].reduce((a, c) => a + (+c.dataset.amt || 0), 0);
+  const refreshSum = () => {
+    const ticked = Math.round(sumTicked() * 100) / 100, amt = parseFloat($('rm_amount').value) || 0, diff = Math.round((amt - ticked) * 100) / 100;
+    sumEl.innerHTML = pz(`Ticked ₱${ticked.toLocaleString()} · Amount ₱${amt.toLocaleString()} · ` + (diff === 0 ? 'Matches.' : `Difference ₱${Math.abs(diff).toLocaleString()} (${diff > 0 ? 'amount is more' : 'amount is less'}). You can still save.`));
+  };
+  const fillList = () => {
+    const rows = unremittedFor($('rm_partner').value);
+    list.innerHTML = rows.length ? rows.map(s => {
+      const r = state.inventory.find(x => x.code === s.skuCode);
+      return `<label class="tick"><input type="checkbox" value="${esc(s.id)}" data-amt="${+s.paid || 0}"><span><strong>${esc(s.customer)}</strong> · ${r ? paddleHtml(r) : esc(s.skuName)} · ${money(s.paid)} · <span class="sku">${esc(s.paymentMethod || '')}${s.paymentRef ? ' ' + esc(s.paymentRef) : ''}</span></span></label>`;
+    }).join('') : `<div class="nothing">Nothing waiting to be remitted for this partner.</div>`;
+    list.querySelectorAll('input').forEach(c => { c.onchange = refreshSum; });
+    refreshSum();
+  };
+  $('rm_partner').onchange = fillList; $('rm_amount').oninput = refreshSum; fillList();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const err = $('rm_err'), btn = form.querySelector('button[type="submit"]'); err.innerHTML = '';
+    const fail = (m) => { btn.disabled = false; err.innerHTML = `<div class="error">${m}</div>`; };
+    const partner = $('rm_partner').value, amount = Math.round((parseFloat($('rm_amount').value) || 0) * 100) / 100;
+    const date = $('rm_date').value, ref = $('rm_ref').value.trim(), note = $('rm_note').value.trim();
+    const ids = [...list.querySelectorAll('input:checked')].map(c => c.value), pin = pinValue('rm_pin');
+    if(!(amount > 0)) return fail('Enter the amount.');
+    if(!date) return fail('Choose the date.');
+    if(!ref) return fail('Enter the reference number.');
+    if(!pendingProof.rm) return fail('Add the transfer screenshot (Take photo or Choose from gallery).');
+    if(!ids.length) return fail('Tick at least one sale this remit covers.');
+    if(!pin) return fail('Enter the PIN.');
+    if(state.remits.some(r => normText(r.reference).trim() === normText(ref).trim())) return fail('That reference is already used by another remit.');
+    btn.disabled = true;
+    let path;
+    try{ path = await uploadProof('remits', pendingProof.rm.blob, pin); }
+    catch(ex){ return fail(describeUploadError(ex) + forgetIfSaved(!!$('rm_pin').value)); }
+    const pc = pinClientFor(pin);
+    try{
+      const a = await pc.from('remits').insert([{partner, amount, remit_date: date, reference: ref, proof_path: path, note: note || null}]).select('id,partner,amount,remit_date,reference,proof_path,note,created_at');
+      if(a.error || !a.data || !a.data.length){ await removeProof(path, pin); return fail(a.error && a.error.code === '23505' ? 'That reference is already used by another remit.' : describeSubmitError(a.error, 'save the remit') + forgetIfSaved(!!$('rm_pin').value)); }
+      const remit = a.data[0];
+      const links = ids.map(id => ({remit_id: remit.id, sale_id: isNaN(+id) ? id : (state.sales.find(s => String(s.id) === id) ? state.sales.find(s => String(s.id) === id).id : id)}));
+      const b = await pc.from('remit_sales').insert(links);
+      if(b.error){ await pc.from('remits').delete().eq('id', remit.id); await removeProof(path, pin); return fail(describeSubmitError(b.error, 'link the sales to the remit')); }
+      state.remits.unshift(remit); links.forEach(l => state.remitLinks.push(l));
+      maybeRemember('rm_rem', pin);
+      delete pendingProof.rm;
+      showToast('Remit saved'); render();
+    }catch(ex){ await removeProof(path, pin); fail(describeSubmitError(ex, 'save the remit')); }
+  };
+}
+
+async function init(){
+  applyTheme(getPreferredTheme());
+  document.querySelectorAll('.theme-toggle').forEach(btn => { btn.onclick = toggleTheme; });
+  const lockBtn = document.getElementById('lockBtn'); if(lockBtn) lockBtn.onclick = lockDevice;
+  const pm = document.getElementById('proofModal');
+  if(pm){ pm.onclick = (ev) => { if(ev.target === pm || ev.target.id === 'pmClose') closeProof(); }; }
+  document.addEventListener('keydown', (ev) => { if(ev.key === 'Escape') closeProof(); });
+  await loadData();
+  render();
+}
+init();
+</script>
+</body>
+</html>
