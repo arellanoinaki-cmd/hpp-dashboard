@@ -356,6 +356,15 @@
 //  Everything on screen (Overview, Inventory, Log a sale, Edit) is calculated from these numbers.
 //  A paddle whose received is below ordered is listed under "On the way" and can't be sold yet.
 //  Partly arrived? Enter the number that has arrived (e.g. received:3) — the rest stays "On the way".
+// LANDED COST PER PADDLE, BY BATCH  (PHP, per paddle to sell, freight and demo cost already inside)
+// PROVISIONAL = the final freight / 3PL bill is not in yet. Change the number here and nowhere else.
+// Note: profit is calculated from this block, so changing a batch's cost also re-prices sales already logged from that batch.
+const LANDED_COST = {
+  1: {cost: 7992.18, provisional: false},  // #HPC102340  final
+  2: {cost: 7492.66, provisional: true },  // #HPC107629  PROVISIONAL
+  3: {cost: 8317.41, provisional: true },  // #HPC114742  PROVISIONAL (3PL invoice pending, part of shipping to be refunded)
+  4: {cost: 8199.73, provisional: true },  // #HPC122086  PROVISIONAL
+};
 const QTY = {
   // ---- Batch 1 · #HPC102340 — all 100 received ----
   "J6CR-WHT":         {ordered:30, received:30, demo:2},
@@ -375,10 +384,19 @@ const QTY = {
   "J3CR-BLU-B2":      {ordered:2,  received:2,  demo:0},
   "J6CR-BLU-B2":      {ordered:20, received:20, demo:0},
   "J6CR-WHT-B2":      {ordered:20, received:20, demo:0},
-  // ---- NEXT DELIVERY (Batch 3 · #HPC114742) — not added yet ----
-  // 1) Add one line per paddle here, e.g.  "J6CR-BLU-B3": {ordered:20, received:0, demo:0},
-  // 2) Add the matching rows to the SKUS list below (copy a Batch 2 row, change batch:3, the code, order and landedCost).
-  // 3) When the boxes land, change received to the number that arrived. Until then they show under "On the way".
+  // ---- Batch 3 · #HPC114742 (ordered Oct 20, 2026) — J6CR M105, partly arrived: 30 of 57 ----
+  "J6CRM105-BLU-B3":       {ordered:28, received:15, demo:1},   // 13 more on the way
+  "J6CRM105-WHT-B3":       {ordered:29, received:15, demo:2},   // 14 more on the way
+  // ---- Batch 4 · #HPC122086 (ordered Dec 4, 2026) — 50 of 74 received ----
+  "J6CR-WHT-B4":           {ordered:10, received:10, demo:0},
+  "J2CRM105-WHT-ORIG-B4":  {ordered:7,  received:7,  demo:0},
+  "J2CRM105-WHT-EXT-B4":   {ordered:7,  received:7,  demo:0},
+  "J2CRM105-BLU-ORIG-B4":  {ordered:7,  received:7,  demo:0},
+  "J2CRM105-BLU-EXT-B4":   {ordered:7,  received:7,  demo:0},
+  "J3CRM105-WHT-B4":       {ordered:6,  received:6,  demo:0},
+  "J3CRM105-BLU-B4":       {ordered:6,  received:6,  demo:0},
+  "J2FCV2-WHT-ORIG-B4":    {ordered:12, received:0,  demo:0},   // on the way: set received to 12 when it lands
+  "J2FCV2-BLU-ORIG-B4":    {ordered:12, received:0,  demo:0},   // on the way: set received to 12 when it lands
 };
 // Shipment details shown under "On the way", by batch number. Nothing is on the way now. Add a line like  3: "carrier + tracking number"
 // when the next batch ships, and remove it once that batch has fully arrived.
@@ -398,33 +416,48 @@ const PARTNERS = ["Iñaki Arellano","Francis Cancio","Juancho Sy / Javi Cojuangc
 // landedCost already includes freight (and, for Batch 1, absorbed demo cost), so
 // freight is never deducted again anywhere.
 const SKUS = [
+  // Landed cost and the provisional flag come from the LANDED_COST block at the top of this script.
   // Batch 1 — Order #HPC102340. All 100 received. Landed cost: 727,288.49 net / 91 sellable = 7,992.18.
   // 10 of the 100 are demo units (not for sale), recorded in the QTY block at the top: the original 9 permanent demos plus
   // 1 J2CR White Extended opened from sellable stock. They stay in `received` but are excluded from Available to sell.
-  {code:"J6CR-WHT", batch:1, group:"J6CR-WHT", name:"J6CR — White", color:"White", model:"J6CR", landedCost:7992.18, order:"HPC102340"},
-  {code:"J6CR-BLU", batch:1, group:"J6CR-BLU", name:"J6CR — Blue", color:"Blue", model:"J6CR", landedCost:7992.18, order:"HPC102340"},
-  {code:"J3CR-BLU", batch:1, group:"J3CR-BLU", name:"J3CR — Blue", color:"Blue", model:"J3CR", landedCost:7992.18, order:"HPC102340"},
-  {code:"J3CR-WHT", batch:1, group:"J3CR-WHT", name:"J3CR — White", color:"White", model:"J3CR", landedCost:7992.18, order:"HPC102340"},
-  {code:"J2CR-BLU-EXT", batch:1, group:"J2CR-BLU-EXT", name:"J2CR Ext — Blue", color:"Blue", model:"J2CR (Extended)", landedCost:7992.18, order:"HPC102340"},
-  {code:"J2CR-WHT-EXT", batch:1, group:"J2CR-WHT-EXT", name:"J2CR Ext — White", color:"White", model:"J2CR (Extended)", landedCost:7992.18, order:"HPC102340"},
-  {code:"J2CR-BLU-ORIG", batch:1, group:"J2CR-BLU-ORIG", name:"J2CR — Blue", color:"Blue", model:"J2CR", landedCost:7992.18, order:"HPC102340"},
-  {code:"J2CR-WHT-ORIG", batch:1, group:"J2CR-WHT-ORIG", name:"J2CR — White", color:"White", model:"J2CR", landedCost:7992.18, order:"HPC102340"},
-  // Batch 2 — Order #HPC107629. All 100 have arrived. Landed cost stays PROVISIONAL
-  // (749,265.51 so far / 100 = 7,492.66) until the final freight bill is in.
-  {code:"J2CR-WHT-ORIG-B2", batch:2, group:"J2CR-WHT-ORIG", name:"J2CR — White", color:"White", model:"J2CR (5.5\" handle)", landedCost:7492.66, order:"HPC107629", provisional:true},
-  {code:"J2CR-BLU-ORIG-B2", batch:2, group:"J2CR-BLU-ORIG", name:"J2CR — Blue", color:"Blue", model:"J2CR (5.5\" handle)", landedCost:7492.66, order:"HPC107629", provisional:true},
-  {code:"J2CR-WHT-EXT-B2", batch:2, group:"J2CR-WHT-EXT", name:"J2CR Ext — White", color:"White", model:"J2CR (Extended, 6\" handle)", landedCost:7492.66, order:"HPC107629", provisional:true},
-  {code:"J2CR-BLU-EXT-B2", batch:2, group:"J2CR-BLU-EXT", name:"J2CR Ext — Blue", color:"Blue", model:"J2CR (Extended, 6\" handle)", landedCost:7492.66, order:"HPC107629", provisional:true},
-  {code:"J3CR-WHT-B2", batch:2, group:"J3CR-WHT", name:"J3CR — White", color:"White", model:"J3CR", landedCost:7492.66, order:"HPC107629", provisional:true},
-  {code:"J3CR-BLU-B2", batch:2, group:"J3CR-BLU", name:"J3CR — Blue", color:"Blue", model:"J3CR", landedCost:7492.66, order:"HPC107629", provisional:true},
-  {code:"J6CR-BLU-B2", batch:2, group:"J6CR-BLU", name:"J6CR — Blue", color:"Blue", model:"J6CR", landedCost:7492.66, order:"HPC107629", provisional:true},
-  {code:"J6CR-WHT-B2", batch:2, group:"J6CR-WHT", name:"J6CR — White", color:"White", model:"J6CR", landedCost:7492.66, order:"HPC107629", provisional:true},
+  {code:"J6CR-WHT", batch:1, group:"J6CR-WHT", name:"J6CR — White", color:"White", model:"J6CR", order:"HPC102340"},
+  {code:"J6CR-BLU", batch:1, group:"J6CR-BLU", name:"J6CR — Blue", color:"Blue", model:"J6CR", order:"HPC102340"},
+  {code:"J3CR-BLU", batch:1, group:"J3CR-BLU", name:"J3CR — Blue", color:"Blue", model:"J3CR", order:"HPC102340"},
+  {code:"J3CR-WHT", batch:1, group:"J3CR-WHT", name:"J3CR — White", color:"White", model:"J3CR", order:"HPC102340"},
+  {code:"J2CR-BLU-EXT", batch:1, group:"J2CR-BLU-EXT", name:"J2CR Ext — Blue", color:"Blue", model:"J2CR (Extended)", order:"HPC102340"},
+  {code:"J2CR-WHT-EXT", batch:1, group:"J2CR-WHT-EXT", name:"J2CR Ext — White", color:"White", model:"J2CR (Extended)", order:"HPC102340"},
+  {code:"J2CR-BLU-ORIG", batch:1, group:"J2CR-BLU-ORIG", name:"J2CR — Blue", color:"Blue", model:"J2CR", order:"HPC102340"},
+  {code:"J2CR-WHT-ORIG", batch:1, group:"J2CR-WHT-ORIG", name:"J2CR — White", color:"White", model:"J2CR", order:"HPC102340"},
+  // Batch 2 — Order #HPC107629. All 100 have arrived. 749,265.51 so far / 100 = 7,492.66.
+  {code:"J2CR-WHT-ORIG-B2", batch:2, group:"J2CR-WHT-ORIG", name:"J2CR — White", color:"White", model:"J2CR (5.5\" handle)", order:"HPC107629"},
+  {code:"J2CR-BLU-ORIG-B2", batch:2, group:"J2CR-BLU-ORIG", name:"J2CR — Blue", color:"Blue", model:"J2CR (5.5\" handle)", order:"HPC107629"},
+  {code:"J2CR-WHT-EXT-B2", batch:2, group:"J2CR-WHT-EXT", name:"J2CR Ext — White", color:"White", model:"J2CR (Extended, 6\" handle)", order:"HPC107629"},
+  {code:"J2CR-BLU-EXT-B2", batch:2, group:"J2CR-BLU-EXT", name:"J2CR Ext — Blue", color:"Blue", model:"J2CR (Extended, 6\" handle)", order:"HPC107629"},
+  {code:"J3CR-WHT-B2", batch:2, group:"J3CR-WHT", name:"J3CR — White", color:"White", model:"J3CR", order:"HPC107629"},
+  {code:"J3CR-BLU-B2", batch:2, group:"J3CR-BLU", name:"J3CR — Blue", color:"Blue", model:"J3CR", order:"HPC107629"},
+  {code:"J6CR-BLU-B2", batch:2, group:"J6CR-BLU", name:"J6CR — Blue", color:"Blue", model:"J6CR", order:"HPC107629"},
+  {code:"J6CR-WHT-B2", batch:2, group:"J6CR-WHT", name:"J6CR — White", color:"White", model:"J6CR", order:"HPC107629"},
+  // Batch 3 — Order #HPC114742. J6CR M105 (separate product from J6CR). 449,140 / 54 to sell = 8,317.41.
+  {code:"J6CRM105-BLU-B3", batch:3, group:"J6CRM105-BLU", name:"J6CR M105 — Blue", color:"Blue", model:"J6CR M105", order:"HPC114742"},
+  {code:"J6CRM105-WHT-B3", batch:3, group:"J6CRM105-WHT", name:"J6CR M105 — White", color:"White", model:"J6CR M105", order:"HPC114742"},
+  // Batch 4 — Order #HPC122086. 606,780 / 74 = 8,199.73 for every Batch 4 paddle. J6CR White is the standard J6CR.
+  {code:"J6CR-WHT-B4", batch:4, group:"J6CR-WHT", name:"J6CR — White", color:"White", model:"J6CR", order:"HPC122086"},
+  {code:"J2CRM105-WHT-ORIG-B4", batch:4, group:"J2CRM105-WHT-ORIG", name:"J2CR M105 — White", color:"White", model:"J2CR M105 (5.5\" handle)", order:"HPC122086"},
+  {code:"J2CRM105-WHT-EXT-B4", batch:4, group:"J2CRM105-WHT-EXT", name:"J2CR M105 Ext — White", color:"White", model:"J2CR M105 (Extended, 6\" handle)", order:"HPC122086"},
+  {code:"J2CRM105-BLU-ORIG-B4", batch:4, group:"J2CRM105-BLU-ORIG", name:"J2CR M105 — Blue", color:"Blue", model:"J2CR M105 (5.5\" handle)", order:"HPC122086"},
+  {code:"J2CRM105-BLU-EXT-B4", batch:4, group:"J2CRM105-BLU-EXT", name:"J2CR M105 Ext — Blue", color:"Blue", model:"J2CR M105 (Extended, 6\" handle)", order:"HPC122086"},
+  {code:"J3CRM105-WHT-B4", batch:4, group:"J3CRM105-WHT", name:"J3CR M105 — White", color:"White", model:"J3CR M105", order:"HPC122086"},
+  {code:"J3CRM105-BLU-B4", batch:4, group:"J3CRM105-BLU", name:"J3CR M105 — Blue", color:"Blue", model:"J3CR M105", order:"HPC122086"},
+  {code:"J2FCV2-WHT-ORIG-B4", batch:4, group:"J2FCV2-WHT-ORIG", name:"J2FC+ V2 — White", color:"White", model:"J2FC+ V2", order:"HPC122086"},
+  {code:"J2FCV2-BLU-ORIG-B4", batch:4, group:"J2FCV2-BLU-ORIG", name:"J2FC+ V2 — Blue", color:"Blue", model:"J2FC+ V2", order:"HPC122086"},
 ];
 // Merge the quantities from the QTY block (top of this script) into each inventory row.
 SKUS.forEach(s => {
   const q = QTY[s.code];
   if(!q) console.warn('Inventory: no quantities in QTY for', s.code);
   Object.assign(s, {ordered:0, received:0, demo:0}, q || {});
+  s.landedCost = LANDED_COST[s.batch].cost;
+  s.provisional = LANDED_COST[s.batch].provisional;
   if(s.received > s.ordered) console.warn('Inventory: received is more than ordered for', s.code);
   if(s.demo > s.received) console.warn('Inventory: demo is more than received for', s.code);
 });
@@ -441,6 +474,7 @@ const AMB_TIERS = [{min:1,max:5,rate:500},{min:6,max:10,rate:650},{min:11,max:In
 let state = {inventory: SKUS.map(s=>({...s, sold:0})), sales: [], history: []};
 let currentUser = null;
 let activeTab = "overview";
+const REMITS_ON = false;   // Remits tab removed (Nov 9, 2026): proof of payment is uploaded on each sale in Log a sale.
 let salesSearch = '';   // what is typed in the Sales search box (kept when the list re-renders)
 
 // Explicit column list used for every select() against `sales` — anywhere a
@@ -478,8 +512,16 @@ function money(n){ return PESO_SPAN + Math.round(n).toLocaleString(); }
 function moneyPrecise(n){ return PESO_SPAN + Number(n).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}); }
 function pz(s){ return String(s).replace(/₱/g, PESO_SPAN); }
 // ---- Brand names, colour dots, greeting --------------------------------------------------------------
+// Short model name from the SKU code. M105 paddles are separate products, so they keep "M105" in the name.
+function modelKey(r){
+  const k = r.code.split('-')[0];
+  return k === 'J2FCV2' ? 'J2FC+ V2' : k.replace(/M105$/, ' M105');
+}
 function brandModel(r){
-  const model = r.code.split('-')[0];
+  const model = modelKey(r);
+  if(model === 'J2CR M105') return r.code.includes('-EXT') ? 'J2CR M105 Extended 6"' : 'J2CR M105 Original 5.5"';
+  if(model === 'J6CR M105') return 'J6CR M105 (Elongated)';
+  if(model === 'J2FC+ V2') return 'J2FC+ V2 Original';
   if(model === 'J2CR') return r.code.includes('-EXT') ? 'J2CR Extended Handle (Hybrid)' : 'J2CR';
   if(model === 'J6CR') return 'J6CR (Elongated)';
   return model;
@@ -509,7 +551,7 @@ function groupName(g){ const r = SKUS.find(x => x.group === g); return r ? `${br
 function groupOfCode(code){ const r = SKUS.find(x => x.code === code); return r ? r.group : code; }
 // Plain-language paddle name built from the data: "J2CR White Extended", "J2CR Blue Original", "J6CR White".
 function plainName(r){
-  const model = r.code.split('-')[0];
+  const model = modelKey(r);
   const variant = r.code.includes('-EXT') ? ' Extended' : (r.code.includes('-ORIG') ? ' Original' : '');
   return `${model} ${r.color}${variant}`;
 }
@@ -883,11 +925,11 @@ function render(){
     else if(activeTab === 'inventory') main.innerHTML = renderInventory();
     else if(activeTab === 'sale') main.innerHTML = renderSaleForm();
     else if(activeTab === 'salesLog') main.innerHTML = renderSalesLog();
-    else if(activeTab === 'remits') main.innerHTML = renderRemits();
+    else if(activeTab === 'remits' && REMITS_ON) main.innerHTML = renderRemits();
     else if(activeTab === 'history') main.innerHTML = renderHistory();
     attachHandlers();
     if(activeTab === 'overview') wireOverview();
-    if(activeTab === 'remits') wireRemits();
+    if(activeTab === 'remits' && REMITS_ON) wireRemits();
     refreshPinUi();
     requestAnimationFrame(()=>{ main.classList.remove('fade'); });
   }, 90);
@@ -896,7 +938,7 @@ function render(){
 function renderNav(){
   const tabs = [
     ['overview','Overview'], ['inventory','Inventory'], ['sale','Log a sale'],
-    ['salesLog','Sales'], ['remits','Remits'], ['history','History']
+    ['salesLog','Sales'], ['history','History']
   ];
   document.getElementById('tabs').innerHTML = tabs.map(([key,label])=>
     `<button data-tab="${key}" class="tab-btn ${activeTab===key?'active':''}">${label}</button>`
@@ -983,8 +1025,9 @@ function wireOverview(){
 function renderOverview(){
   const t = computeTotals();
   // Available per model and colour, straight from the inventory rows (all batches, demo units excluded).
-  const models = ['J2CR','J3CR','J6CR'].map(m => {
-    const rows = state.inventory.filter(r => r.code.split('-')[0] === m);
+  const order = ['J2CR','J3CR','J6CR','J2CR M105','J3CR M105','J6CR M105','J2FC+ V2'];
+  const models = order.filter(m => state.inventory.some(r => modelKey(r) === m && r.received > 0)).map(m => {
+    const rows = state.inventory.filter(r => modelKey(r) === m);
     const by = c => rows.filter(r => r.color === c).reduce((a, r) => a + availableQty(r), 0);
     return {m, blue: by('Blue'), white: by('White'), total: rows.reduce((a, r) => a + availableQty(r), 0)};
   });
@@ -1254,7 +1297,7 @@ function renderSaleForm(){
 }
 
 // The payout summary cards + the three partner cards, shown on the Overview.
-function moneyTrail(p){ return (proofReady && remitsReady) ? `<div class="trail"><div class="label" style="margin-bottom:8px;">Money received by this partner</div>${payStatsHtml(partnerMoney(p))}</div>` : ''; }
+function moneyTrail(p){ return (REMITS_ON && proofReady && remitsReady) ? `<div class="trail"><div class="label" style="margin-bottom:8px;">Money received by this partner</div>${payStatsHtml(partnerMoney(p))}</div>` : ''; }
 function payoutBlocks(t){
   const role = "Partner";
   const cards = PARTNERS.map(p=>{
@@ -1604,7 +1647,8 @@ function attachHandlers(){
   if(document.getElementById('payf_box')){
     const paidInput = document.getElementById('f_paid'), soldSel = document.getElementById('f_soldby');
     const recvFor = () => PARTNERS.includes(soldSel.value) ? soldSel.value : (PARTNERS.includes(currentUser) ? currentUser : PARTNERS[0]);
-    const paySync = wirePayment('payf', () => parseFloat(paidInput.value || 0) || 0, recvFor, () => true);
+    const statusSel = document.getElementById('f_status');
+    const paySync = wirePayment('payf', () => (statusSel.value === 'Paid' || statusSel.value === 'Partial') ? 1 : (parseFloat(paidInput.value || 0) || 0), recvFor, () => true);
     ['input', 'change'].forEach(ev => document.getElementById('saleForm').addEventListener(ev, () => setTimeout(paySync, 0)));
   }
   const soldBySel = document.getElementById('f_soldby');
@@ -1833,7 +1877,8 @@ function attachHandlers(){
       let soldBy = document.getElementById('f_soldby').value;
       const ambName = document.getElementById('f_ambname').value.trim();
       const status = document.getElementById('f_status').value;
-      const paid = parseFloat(document.getElementById('f_paid').value || 0);
+      const paidRaw = document.getElementById('f_paid').value;
+      const paid = (status === 'Paid' && !paidRaw) ? Infinity : parseFloat(paidRaw || 0);
       const pin = pinValue('f_pin');
       const typedPin = !!document.getElementById('f_pin').value;
 
@@ -2024,7 +2069,11 @@ function payChips(s){
   if(!(s.paid > 0) || !s.paymentMethod) return '';
   const done = remittedIds().has(String(s.id));
   let h = ` <span class="badge batch">${esc(s.paymentMethod)}</span>`;
-  if(s.paymentMethod === 'Cash') h += done ? ' <span class="badge paid">Cash, remitted</span>' : ' <span class="badge pending">Cash, not yet remitted</span>';
+  if(!REMITS_ON){
+    if(s.paidTo === 'Honolulu account') h += ' <span class="badge paid">Honolulu account</span>';
+    else if(s.paidTo === 'Partner' && s.receivedBy) h += ` <span class="badge batch">Received by ${esc(s.receivedBy)}</span>`;
+  }
+  else if(s.paymentMethod === 'Cash') h += done ? ' <span class="badge paid">Cash, remitted</span>' : ' <span class="badge pending">Cash, not yet remitted</span>';
   else if(s.paidTo === 'Honolulu account') h += ' <span class="badge paid">Honolulu account</span>';
   else if(s.paidTo === 'Partner') h += done ? ' <span class="badge paid">Remitted</span>' : ' <span class="badge pending">To remit</span>';
   if(s.proofPath) h += ` <button type="button" class="chip proof-chip" data-path="${esc(s.proofPath)}">Proof</button>`;
@@ -2154,9 +2203,9 @@ function wirePayment(k, getPaid, getRecv, isRequired){
     $('recvF').style.display = (to === 'Partner' || cash) ? 'block' : 'none';
     $('refF').style.display = $('fileF').style.display = cash ? 'none' : 'block';
     const req = isRequired() ? 'Required for this sale. ' : 'Optional for this older sale. ';
-    $('note').textContent = req + (cash ? 'Cash is recorded as received by the partner and shows as "Cash, not yet remitted" until a remit covers it.'
-      : (to === 'Honolulu account' ? 'The customer paid the Honolulu BPI account directly. Counts as remitted automatically.'
-      : (to === 'Partner' ? 'A partner received it. It needs a remit later.' : '')));
+    $('note').textContent = req + (cash ? 'Cash is recorded as received by the partner.'
+      : (to === 'Honolulu account' ? 'The customer paid the Honolulu BPI account directly. Upload the transfer screenshot.'
+      : (to === 'Partner' ? 'A partner received it. Upload the transfer screenshot.' : '')));
   };
   $('method').onchange = () => { if($('method').value === 'Cash') $('to').value = 'Partner'; if(!$('recv').value) $('recv').value = getRecv(); sync(); };
   $('to').onchange = () => { if($('to').value === 'Honolulu account') $('method').value = 'BPI'; sync(); };
