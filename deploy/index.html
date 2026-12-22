@@ -302,6 +302,7 @@
     .user-pill{min-width:0;}
     .user-pill select{max-width:120px;}
     .mini-search{width:100%;}
+    .batch-head .bh-title,.batch-head .bh-sub{max-width:calc(100vw - 90px);position:sticky;left:16px;}
     .ov .col-mid .card .value{font-size:clamp(20px,5.6vw,36px);}
     .ov .col-mid .card{min-height:120px;}
     .mini-row .card .value{font-size:26px;}
@@ -362,7 +363,7 @@
 const LANDED_COST = {
   1: {cost: 7992.18, provisional: false},  // #HPC102340  final
   2: {cost: 7492.66, provisional: true },  // #HPC107629  PROVISIONAL
-  3: {cost: 8317.41, provisional: true },  // #HPC114742  PROVISIONAL (3PL invoice pending, part of shipping to be refunded)
+  3: {byModel: {'J6CR M105': 8667.41, 'J6M+ Jam': 6234.07}, provisional: true},  // #HPC114742  PROVISIONAL, one cost per model
   4: {cost: 8199.73, provisional: true },  // #HPC122086  PROVISIONAL
 };
 const QTY = {
@@ -384,9 +385,12 @@ const QTY = {
   "J3CR-BLU-B2":      {ordered:2,  received:2,  demo:0},
   "J6CR-BLU-B2":      {ordered:20, received:20, demo:0},
   "J6CR-WHT-B2":      {ordered:20, received:20, demo:0},
-  // ---- Batch 3 · #HPC114742 (ordered Oct 20, 2026) — J6CR M105, partly arrived: 30 of 57 ----
-  "J6CRM105-BLU-B3":       {ordered:28, received:15, demo:1},   // 13 more on the way
-  "J6CRM105-WHT-B3":       {ordered:29, received:15, demo:2},   // 14 more on the way
+  // ---- Batch 3 · #HPC114742 (ordered Oct 20, 2026; split Nov 8) — 30 of 60 received ----
+  "J6CRM105-BLU-B3":       {ordered:15, received:15, demo:1},   // complete
+  "J6CRM105-WHT-B3":       {ordered:15, received:15, demo:2},   // complete
+  // J6M+ Jam: ETA Jan 7, 2027. When it lands set received:15 (the demos below start counting on their own).
+  "J6MP-BLU-B3":           {ordered:15, received:0,  demo:1},   // 14 to sell + 1 demo
+  "J6MP-WHT-B3":           {ordered:15, received:0,  demo:2},   // 13 to sell + 2 demos
   // ---- Batch 4 · #HPC122086 (ordered Dec 4, 2026) — 50 of 74 received ----
   "J6CR-WHT-B4":           {ordered:10, received:10, demo:0},
   "J2CRM105-WHT-ORIG-B4":  {ordered:7,  received:7,  demo:0},
@@ -437,9 +441,12 @@ const SKUS = [
   {code:"J3CR-BLU-B2", batch:2, group:"J3CR-BLU", name:"J3CR — Blue", color:"Blue", model:"J3CR", order:"HPC107629"},
   {code:"J6CR-BLU-B2", batch:2, group:"J6CR-BLU", name:"J6CR — Blue", color:"Blue", model:"J6CR", order:"HPC107629"},
   {code:"J6CR-WHT-B2", batch:2, group:"J6CR-WHT", name:"J6CR — White", color:"White", model:"J6CR", order:"HPC107629"},
-  // Batch 3 — Order #HPC114742. J6CR M105 (separate product from J6CR). 449,140 / 54 to sell = 8,317.41.
+  // Batch 3 — Order #HPC114742. J6CR M105 (separate product from J6CR). See LANDED_COST for the cost of each model.
   {code:"J6CRM105-BLU-B3", batch:3, group:"J6CRM105-BLU", name:"J6CR M105 — Blue", color:"Blue", model:"J6CR M105", order:"HPC114742"},
   {code:"J6CRM105-WHT-B3", batch:3, group:"J6CRM105-WHT", name:"J6CR M105 — White", color:"White", model:"J6CR M105", order:"HPC114742"},
+  // J6M+ Jam came out of the same order when it was split. listWhenPending = shown (greyed out) in Log a sale before it arrives.
+  {code:"J6MP-BLU-B3", batch:3, group:"J6MP-BLU", name:"J6M+ Jam — Blue", color:"Blue", model:"J6M+ Jam", order:"HPC114742", listWhenPending:true},
+  {code:"J6MP-WHT-B3", batch:3, group:"J6MP-WHT", name:"J6M+ Jam — White", color:"White", model:"J6M+ Jam", order:"HPC114742", listWhenPending:true},
   // Batch 4 — Order #HPC122086. 606,780 / 74 = 8,199.73 for every Batch 4 paddle. J6CR White is the standard J6CR.
   {code:"J6CR-WHT-B4", batch:4, group:"J6CR-WHT", name:"J6CR — White", color:"White", model:"J6CR", order:"HPC122086"},
   {code:"J2CRM105-WHT-ORIG-B4", batch:4, group:"J2CRM105-WHT-ORIG", name:"J2CR M105 — White", color:"White", model:"J2CR M105 (5.5\" handle)", order:"HPC122086"},
@@ -456,10 +463,15 @@ SKUS.forEach(s => {
   const q = QTY[s.code];
   if(!q) console.warn('Inventory: no quantities in QTY for', s.code);
   Object.assign(s, {ordered:0, received:0, demo:0}, q || {});
-  s.landedCost = LANDED_COST[s.batch].cost;
+  // A demo only counts once its paddle has arrived. demoPlanned keeps the number for the "On the way" list.
+  s.demoPlanned = s.demo;
+  s.demo = Math.min(s.demo, s.received);
+  const lc = LANDED_COST[s.batch];
+  s.landedCost = lc.byModel ? lc.byModel[modelKey(s)] : lc.cost;
+  if(s.landedCost === undefined) console.warn('Inventory: no landed cost for', s.code);
   s.provisional = LANDED_COST[s.batch].provisional;
   if(s.received > s.ordered) console.warn('Inventory: received is more than ordered for', s.code);
-  if(s.demo > s.received) console.warn('Inventory: demo is more than received for', s.code);
+  if(s.demoPlanned > s.ordered) console.warn('Inventory: demo is more than ordered for', s.code);
 });
 
 // Price tiers on Log a sale. "cost" (At landed cost) and "custom" have no fixed price here:
@@ -515,6 +527,7 @@ function pz(s){ return String(s).replace(/₱/g, PESO_SPAN); }
 // Short model name from the SKU code. M105 paddles are separate products, so they keep "M105" in the name.
 function modelKey(r){
   const k = r.code.split('-')[0];
+  if(k === 'J6MP') return 'J6M+ Jam';
   return k === 'J2FCV2' ? 'J2FC+ V2' : k.replace(/M105$/, ' M105');
 }
 function brandModel(r){
@@ -1025,7 +1038,7 @@ function wireOverview(){
 function renderOverview(){
   const t = computeTotals();
   // Available per model and colour, straight from the inventory rows (all batches, demo units excluded).
-  const order = ['J2CR','J3CR','J6CR','J2CR M105','J3CR M105','J6CR M105','J2FC+ V2'];
+  const order = ['J2CR','J3CR','J6CR','J2CR M105','J3CR M105','J6CR M105','J6M+ Jam','J2FC+ V2'];
   const models = order.filter(m => state.inventory.some(r => modelKey(r) === m && r.received > 0)).map(m => {
     const rows = state.inventory.filter(r => modelKey(r) === m);
     const by = c => rows.filter(r => r.color === c).reduce((a, r) => a + availableQty(r), 0);
@@ -1109,6 +1122,14 @@ function renderOverview(){
   `;
 }
 
+// "Landed cost" text for a batch header. When a batch has more than one cost, each number is named by its model.
+function batchCostHtml(rows){
+  const tag = r => r.provisional ? ' <span class="badge low">Provisional</span>' : '';
+  const byModel = new Map(rows.map(r => [modelKey(r), r]));
+  if(new Set(rows.map(r => r.landedCost)).size === 1) return moneyPrecise(rows[0].landedCost) + tag(rows[0]);
+  return [...byModel].map(([m, r]) => `<span style="display:block;margin-top:4px;">${esc(m)} ${moneyPrecise(r.landedCost)}${tag(r)}</span>`).join('');
+}
+
 function renderInventory(){
   const t = computeTotals();
 
@@ -1142,7 +1163,7 @@ function renderInventory(){
     const first = br[0];
     const head = `<tr class="batch-head"><td colspan="7">
         <div class="bh-title">Batch ${n} · #${first.order}</div>
-        <div class="bh-sub">${received} of ${ordered} received${onWay > 0 ? ` · ${onWay} on the way` : ''} · Landed cost ${moneyPrecise(first.landedCost)}${first.provisional ? ' <span class="badge low">Provisional</span>' : ''}</div>
+        <div class="bh-sub">${received} of ${ordered} received${onWay > 0 ? ` · ${onWay} on the way` : ''} · Landed cost ${batchCostHtml(br)}</div>
       </td></tr>`;
     const arrived = br.filter(r => r.received > 0);
     const body = arrived.length ? arrived.map(r => {
@@ -1180,7 +1201,7 @@ function renderInventory(){
           <tbody>${pending.map(r => `<tr>
             <td>${paddleHtml(r)}</td>
             <td>Batch ${r.batch} · #${r.order}</td>
-            <td>${r.ordered - r.received}</td>
+            <td>${r.ordered - r.received}${r.demoPlanned > r.demo ? `<div class="sku">${r.ordered - r.received - (r.demoPlanned - r.demo)} to sell + ${r.demoPlanned - r.demo} demo${r.demoPlanned - r.demo === 1 ? '' : 's'}</div>` : ''}</td>
             <td><span class="badge low">Expected</span></td>
           </tr>`).join('')}</tbody>
         </table>
@@ -1209,7 +1230,8 @@ function renderSaleForm(){
   const skuOptions = offered.map(g=>{
     const left = groupStock(g);
     return `<option value="${g}" ${left<=0?'disabled':''}>${groupName(g)} (${left} left)</option>`;
-  }).join('');
+  }).join('') + GROUPS.filter(g => !offered.includes(g) && state.inventory.some(r => r.group === g && r.listWhenPending))
+    .map(g => `<option value="${g}" disabled>${groupName(g)} (not yet arrived)</option>`).join('');
   // The "At landed cost" label shows the cost of the batch the sale would come from; start from the first paddle in stock.
   const firstGroup = offered.find(g => groupStock(g) > 0) || offered[0];
   const firstRow = firstGroup ? firstInLineRow(firstGroup) : null;
