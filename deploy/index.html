@@ -2157,7 +2157,7 @@ function wireProofPicker(k, savedNote){
     try{
       const blob = await compressImage(file);
       if(pendingProof[k]) URL.revokeObjectURL(pendingProof[k].url);
-      pendingProof[k] = {blob, url: URL.createObjectURL(blob), size: blob.size};
+      pendingProof[k] = {blob, url: URL.createObjectURL(blob), size: blob.size, file};
       renderPickPreview(k, savedNote);
       if(k === 'payf') receiptPhotoChanged();
     }catch(e){
@@ -2267,14 +2267,16 @@ function payColsFor(pay, path, atIso, i){
 }
 
 // ---- Read the reference number from the proof photo (Log a sale) ------------------------------------
-// The photo goes to our own /api/read-receipt function. It only fills fields in; it never saves.
-const RC_URL = '/api/read-receipt';
-const RC_TAG = 'Read from receipt, please check';
-let rcToken = null;            // {token, expiresAt}; in memory only
+// The photo is read on this device by the files in /ocr, loaded only once a receipt is picked. Nothing is
+// sent anywhere to be read, no PIN is needed, and it only fills fields in; it never saves.
+const RC_SCRIPT = '/ocr/reader.js';
+const RC_TAG = 'Read on this device, please check carefully';
+const RC_LIMIT = 20000;        // give up after about 20 seconds
 let rcRun = 0;                 // bumps when the photo changes, so a late answer for an old photo is ignored
 let rcResult = null;           // last answer for the current photo
 let rcFilled = {};             // field id -> value we put there
 let rcBusy = false;
+let rcLoading = null;
 
 function rcSay(text, kind){
   const el = document.getElementById('rc_status'); if(!el) return;
@@ -2313,9 +2315,11 @@ function rcSaleTotal(){
 // Amount and duplicate-reference warnings. Warnings only: saving is never blocked from here.
 function rcWarn(){
   const el = document.getElementById('rc_warn'); if(!el) return;
-  const out = [], total = rcSaleTotal(), amt = rcResult && rcResult.amount;
+  const out = [], total = rcSaleTotal(), amt = rcResult && rcResult.amount, withFee = rcResult && rcResult.total;
   if(amt > 0 && total > 0 && Math.abs(amt - total) >= 0.01)
     out.push(`The receipt shows ₱${amt.toLocaleString()} but the sale total is ₱${total.toLocaleString()}. Check the price, quantity and payment status.`);
+  if(!(amt > 0) && withFee > 0 && total > 0 && Math.abs(withFee - total) >= 0.01)
+    out.push(`GCash shows ₱${withFee.toLocaleString()} and the sale total is ₱${total.toLocaleString()}. The difference may be the transfer fee. Check before saving.`);
   const ref = (document.getElementById('payf_ref') || {}).value || '';
   const cash = (document.getElementById('payf_method') || {}).value === 'Cash';
   if(ref.trim() && !cash){
@@ -2328,66 +2332,57 @@ function rcWarn(){
   el.innerHTML = out.map(t => `<div class="error" style="margin-bottom:12px;">${esc(t)}</div>`).join('');
 }
 
-async function rcFetch(headers, body){
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 45000);
-  try{ return await fetch(RC_URL, {method: 'POST', headers, body, signal: ctl.signal}); }
-  finally{ clearTimeout(timer); }
+function rcLoadReader(){
+  if(window.ReceiptOCR) return Promise.resolve();
+  if(!rcLoading) rcLoading = new Promise((ok, no) => {
+    const tag = document.createElement('script');
+    tag.src = RC_SCRIPT;
+    tag.onload = ok;
+    tag.onerror = () => { rcLoading = null; tag.remove(); no(new Error('load')); };
+    document.head.appendChild(tag);
+  });
+  return rcLoading;
 }
-function rcFail(status){
-  if(status === 401) return "That PIN didn't work, so the receipt wasn't read. Check the PIN, or type the reference number yourself.";
-  if(status === 429) return 'Too many tries. Wait a few minutes, or type the reference number yourself.';
-  if(status === 404 || status === 501) return "Receipt reading isn't set up yet. Type the reference number yourself.";
-  return "Couldn't read the receipt. Type the reference number yourself.";
-}
-const rcBase64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
-
 async function rcRead(){
   const pend = pendingProof.payf;
-  if(!pend || rcBusy || rcResult || !document.getElementById('rc_status')) return;
-  if(navigator.onLine === false){ rcSay("You're offline, so the receipt wasn't read. Type the reference number yourself.", 'bad'); return; }
-  const pin = pinValue('f_pin');
-  if(!pin){ rcSay('Enter the PIN below to read this receipt automatically, or type the reference number yourself.'); return; }
-  const run = rcRun;
-  rcBusy = true;
+  if(!pend || rcResult || !document.getElementById('rc_status')) return;
   rcSay('Reading receipt...');
+  if(rcBusy) return;                   // the running read starts this photo when it finishes
+  const run = rcRun, started = Date.now();
+  let timer;
+  rcBusy = true;
   try{
-    const image = await rcBase64(pend.blob);
-    let res;
-    for(let attempt = 0; attempt < 2; attempt++){
-      if(!rcToken || rcToken.expiresAt < Date.now() + 30000){
-        const t = await rcFetch({'x-pin': pin});
-        if(!t.ok){ if(run === rcRun) rcSay(rcFail(t.status), 'bad'); return; }
-        rcToken = await t.json();
-      }
-      res = await rcFetch({'Content-Type': 'application/json', Authorization: 'Bearer ' + rcToken.token}, JSON.stringify({image}));
-      if(res.status !== 401) break;
-      rcToken = null;
-    }
-    if(run !== rcRun) return;
-    if(!res.ok){ rcSay(rcFail(res.status), 'bad'); return; }
-    rcApply(await res.json());
+    await Promise.race([rcLoadReader(), new Promise((ok, no) => { timer = setTimeout(() => no(new Error('timeout')), RC_LIMIT); })]);
+    const found = await window.ReceiptOCR.read(pend.file || pend.blob, Math.max(1000, RC_LIMIT - (Date.now() - started)));
+    if(run === rcRun) rcApply(found);
   }catch(e){
-    if(run === rcRun) rcSay(rcFail(0), 'bad');
+    if(run === rcRun) rcSay(e && e.message === 'timeout' ? 'Reading took too long. Type the reference number yourself.'
+      : (navigator.onLine === false ? "You're offline and the reader isn't on this phone yet. Type the reference number yourself."
+      : "Couldn't read the receipt. Type the reference number yourself."), 'bad');
   }finally{
+    clearTimeout(timer);
     rcBusy = false;
     if(run !== rcRun) rcRead();        // the photo was changed while we were reading
   }
 }
+function rcWhen(d){
+  const day = new Date(d.y, d.m - 1, d.d).toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'});
+  return d.hh === null ? day : `${day} ${(d.hh % 12) || 12}:${String(d.mm).padStart(2, '0')} ${d.hh < 12 ? 'AM' : 'PM'}`;
+}
 function rcApply(d){
-  if(!d || d.is_payment_receipt !== true){ rcResult = {}; rcSay("This doesn't look like a payment receipt. Check the photo, or type the reference number yourself.", 'bad'); return; }
-  if(d.confidence === 'low'){ rcResult = {}; rcSay("The receipt is hard to read, so nothing was filled in. Type the reference number yourself, or retake the photo.", 'bad'); return; }
-  rcResult = {amount: typeof d.amount === 'number' ? d.amount : null};
-  const bank = String(d.bank_or_app || '').toLowerCase().replace(/[^a-z]/g, '');
-  const method = PAY_METHODS.find(m => m !== 'Cash' && m !== 'Other' && bank.includes(m.toLowerCase()));
-  if(method) rcFill('payf_method', method);
-  const ref = String(d.reference_number || '').trim();
-  const refFilled = ref && rcFill('payf_ref', ref);
-  if(rcResult.amount > 0) rcFill('f_paid', String(rcResult.amount));
-  const seen = [d.recipient && `paid to ${d.recipient}`, d.date && `dated ${d.date}`].filter(Boolean).join(', ');
-  const note = seen ? ` Receipt ${seen}.` : '';
-  if(!ref) rcSay("Couldn't read the reference number. Type it yourself." + note, 'bad');
-  else if(!refFilled) rcSay(`The receipt's reference reads ${ref}. Yours was left as typed.` + note);
-  else rcSay('Receipt read. Please check the fields.' + note);
+  rcResult = {amount: d.amount, total: d.total};
+  if(d.bank && PAY_METHODS.includes(d.bank)) rcFill('payf_method', d.bank);
+  const refFilled = d.ref && rcFill('payf_ref', d.ref);
+  if(d.amount > 0) rcFill('f_paid', String(d.amount));
+  const notes = [];
+  if(d.refStatus === 'wrong') notes.push('This looks wrong, please check the reference number. Type it from the receipt.');
+  else if(!d.ref) notes.push("Couldn't find the reference number. Type it yourself.");
+  else if(!refFilled) notes.push(`The receipt's reference reads ${d.ref}. Yours was left as typed.`);
+  else notes.push('Receipt read. Please check the fields.');
+  if(d.instapayOnly) notes.push('Only the InstaPay number was found on this receipt.');
+  if(!(d.amount > 0)) notes.push(d.total > 0 ? `GCash shows ₱${d.total.toLocaleString()}, which may include a transfer fee, so the amount was not filled in.` : "Couldn't read the amount.");
+  notes.push(d.date ? `Receipt dated ${rcWhen(d.date)}.` : 'No receipt date could be read.');
+  rcSay(notes.join(' '), d.ref ? '' : 'bad');
   rcWarn();
 }
 function receiptPhotoChanged(){
@@ -2407,8 +2402,6 @@ function wireReceiptReader(){
     if(e.isTrusted && rcFilled[id] !== undefined && e.target.value !== rcFilled[id]){ rcUntag(id); delete rcFilled[id]; }
     setTimeout(rcWarn, 0);
   }));
-  const pinBox = document.getElementById('f_pin');
-  if(pinBox) pinBox.addEventListener('change', () => rcRead());
   if(pendingProof.payf) rcRead();     // a photo kept from before a failed save or a tab switch
 }
 
