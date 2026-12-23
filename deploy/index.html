@@ -477,6 +477,17 @@ SKUS.forEach(s => {
 // Price tiers on Log a sale. "cost" (At landed cost) and "custom" have no fixed price here:
 // cost reads the selected paddle's landed cost; custom is typed in.
 const PRICE = {standard:12500, volume:11500, ff:11500};
+// Promo codes (VVCC raffle, Dec 2026): a percentage off the Standard price only. Typed on Log a sale.
+const PROMOS = {VVCCOFF20: 20, VVCCOFF10: 10};
+// state: none (nothing typed) | ok | unknown (not a real code) | wrongTier (code typed but the tier is not Standard)
+function promoInfo(raw, tierKey){
+  const code = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  if(!code) return {state: 'none'};
+  if(!Object.prototype.hasOwnProperty.call(PROMOS, code)) return {state: 'unknown', code};
+  if(tierKey !== 'standard') return {state: 'wrongTier', code, pct: PROMOS[code]};
+  const pct = PROMOS[code];
+  return {state: 'ok', code, pct, unit: Math.round(PRICE.standard * (100 - pct)) / 100};
+}
 const VOLUME_MIN_QTY = 5;
 // Saved to sales.price_tier. Human-readable so it reads well in the Supabase table too.
 const TIER_LABELS = {standard:"Standard", volume:"Volume", ff:"Friends & family", cost:"At landed cost", custom:"Custom"};
@@ -1267,6 +1278,11 @@ function renderSaleForm(){
         <label id="customPriceLabel">Custom unit price (<span class="peso">₱</span>)</label>
         <input type="number" id="f_customPrice" min="0" step="any">
       </div>
+      <div class="field" id="promoField">
+        <label>Promo code (optional)</label>
+        <input type="text" id="f_promo" placeholder="Enter promo code" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false">
+        <div class="hint" id="promoHint" style="display:none;"></div>
+      </div>
       <div class="row2">
         <div class="field">
           <label>Customer name</label>
@@ -1660,7 +1676,18 @@ function attachHandlers(){
         hint.style.display = 'none';
         hint.innerHTML = '';
       }
+      refreshPromo();
     };
+    const promoInput = document.getElementById('f_promo'), promoHint = document.getElementById('promoHint');
+    const refreshPromo = ()=>{
+      const pr = promoInfo(promoInput.value, priceSel.value);
+      const say = (t, color)=>{ promoHint.style.display = t ? 'block' : 'none'; promoHint.textContent = t; promoHint.style.color = color || ''; promoHint.style.fontWeight = color ? '600' : ''; };
+      if(pr.state === 'ok') say(`${pr.code} applied: ${pr.pct}% off the Standard price, ${money(pr.unit)} each.`, 'var(--blue-text)');
+      else if(pr.state === 'unknown') say("That code isn't valid. Check it, or clear it to sell at the normal price.", 'var(--red, #ff6b6b)');
+      else if(pr.state === 'wrongTier') say('Promo codes only work on the Standard price. Change the tier to Standard or clear the code.', 'var(--red, #ff6b6b)');
+      else say('');
+    };
+    promoInput.oninput = refreshTier;
     priceSel.onchange = refreshTier;
     skuSel.onchange = refreshTier;
     qtyInput.oninput = refreshTier;
@@ -1822,6 +1849,7 @@ function attachHandlers(){
       const mainUnit = unitFor(plan.main.row);
       let tierLabel = TIER_LABELS[tierKey];
       if(!sale.priceTier && tierKey === 'custom' && mainUnit === round2(sale.unitPrice)) tierLabel = '';
+      if(/^Standard, promo /.test(sale.priceTier || '') && tierKey === 'custom' && mainUnit === round2(sale.unitPrice)) tierLabel = sale.priceTier;   // promo sale, price untouched
 
       // "After" snapshot for the change list / History: the whole sale, even if part of it moved to another batch.
       const next = {...sale, skuCode: plan.main.row.code, skuName: plan.main.row.name, qty, unitPrice: mainUnit,
@@ -1893,8 +1921,9 @@ function attachHandlers(){
       const tierKey = document.getElementById('f_price').value;
       const customPrice = document.getElementById('f_customPrice').value;
       // Fixed and custom tiers share one unit price. "At landed cost" is priced per batch (each batch's own cost), below.
-      const sharedUnitPrice = tierKey === 'custom' ? round2(parseFloat(customPrice)) : (tierKey === 'cost' ? null : PRICE[tierKey]);
-      const priceTier = TIER_LABELS[tierKey] || '';
+      const promo = promoInfo((document.getElementById('f_promo') || {}).value, tierKey);
+      const sharedUnitPrice = promo.state === 'ok' ? promo.unit : (tierKey === 'custom' ? round2(parseFloat(customPrice)) : (tierKey === 'cost' ? null : PRICE[tierKey]));
+      const priceTier = promo.state === 'ok' ? `${TIER_LABELS[tierKey]}, promo ${promo.code} (${promo.pct}% off)` : (TIER_LABELS[tierKey] || '');
       const customer = document.getElementById('f_customer').value.trim();
       const channel = document.getElementById('f_channel').value.trim();
       let soldBy = document.getElementById('f_soldby').value;
@@ -1906,6 +1935,8 @@ function attachHandlers(){
       const typedPin = !!document.getElementById('f_pin').value;
 
       if(!qty || qty < 1){ errBox.innerHTML = '<div class="error">Enter a valid quantity.</div>'; return; }
+      if(promo.state === 'unknown'){ errBox.innerHTML = '<div class="error">That promo code is not valid. Check it or clear it.</div>'; return; }
+      if(promo.state === 'wrongTier'){ errBox.innerHTML = '<div class="error">Promo codes only work on the Standard price. Change the tier to Standard or clear the code.</div>'; return; }
       if(tierKey !== 'cost' && (!sharedUnitPrice || sharedUnitPrice <= 0)){ errBox.innerHTML = '<div class="error">Enter a valid price.</div>'; return; }
       if(!customer){ errBox.innerHTML = '<div class="error">Enter the customer name.</div>'; return; }
       if(soldBy === '__ambassador'){
@@ -2310,7 +2341,8 @@ function rcSaleTotal(){
     const plan = allocateFifo(v('f_sku'), qty);
     return plan.short ? 0 : round2(plan.parts.reduce((a, p) => a + round2(p.qty * round2(p.row.landedCost)), 0));
   }
-  return round2(qty * (tier === 'custom' ? (parseFloat(v('f_customPrice')) || 0) : (PRICE[tier] || 0)));
+  const pr = promoInfo(v('f_promo'), tier);
+  return round2(qty * (pr.state === 'ok' ? pr.unit : tier === 'custom' ? (parseFloat(v('f_customPrice')) || 0) : (PRICE[tier] || 0)));
 }
 // Amount and duplicate-reference warnings. Warnings only: saving is never blocked from here.
 function rcWarn(){

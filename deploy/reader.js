@@ -47,7 +47,12 @@
     return null;
   }
 
+  // Every wording banks and apps use for the reference number: Reference No., Reference Number, Reference Code,
+  // Ref No., Ref. No., Transaction No., Transaction Number, Transaction Ref. No. Invoice, confirmation and trace numbers do not match.
+  const REF_LABEL = /\b(?:transaction|txn|reference|ref)\b\.?\s*(?:ref(?:erence)?\b\.?\s*)?(?:n[o0]\b\.?|number|code|#)/i;
+
   function guessBank(text){
+    if(/sent\s+(?:via\s+)?gcash|gcash\s+inbox/i.test(text)) return 'GCash';
     if(/sent\s+gcash|gcash/i.test(text) && !/gotyme|unionbank|bdo/i.test(text)) return 'GCash';
     if(/go\s?tyme|trace\s*id/i.test(text)) return 'GoTyme';
     if(/BN\s?-\s?\d{6}|bdo\s*(savings|pay|\)\s*pay)/i.test(text)) return 'BDO';
@@ -60,7 +65,7 @@
   function findRef(bank, lines, text, date){
     const ymd = date ? String(date.y) + String(date.m).padStart(2, '0') + String(date.d).padStart(2, '0') : null;
     if(bank === 'GoTyme'){
-      const raw = after(lines, /reference\s*n[o0]\.?/i);
+      const raw = after(lines, REF_LABEL);
       if(raw === null) return {};
       // OCR often reads the ITO prefix as 1TO, 1T0 or lTO. Only the prefix is normalised.
       const m = /^[Il1|]T[O0](\d+)$/i.exec(trim(raw).replace(/\s+/g, ''));
@@ -72,7 +77,7 @@
       return {ref};
     }
     if(bank === 'BDO'){
-      const raw = after(lines, /reference\s*n[o0]\.?/i);
+      const raw = after(lines, REF_LABEL);
       if(raw === null) return {};
       const m = /^BN-(\d{8})-(\d{8})$/.exec(trim(raw).replace(/\s+/g, '').replace(/[–—]/g, '-').toUpperCase());
       if(!m || !validDate(+m[1].slice(0, 4), +m[1].slice(4, 6), +m[1].slice(6))) return {wrong: true};
@@ -80,13 +85,13 @@
       return {ref: m[0]};
     }
     if(bank === 'BPI'){
-      const raw = after(lines, /transaction\s*ref[a-z]*\.?\s*n[o0]\.?/i);
+      const raw = after(lines, REF_LABEL);
       if(raw === null) return {};
       const d = trim(raw).replace(/\s+/g, '');
       return /^\d{15}$/.test(d) ? {ref: d} : {wrong: true};
     }
     if(bank === 'UnionBank'){
-      const raw = after(lines, /reference\s*number/i, /insta\s*pay/i);
+      const raw = after(lines, REF_LABEL, /insta\s*pay/i);
       if(raw !== null){
         const d = trim(raw).replace(/\s+/g, '').toUpperCase();
         return /^UB\d{6,}$/.test(d) ? {ref: d} : {wrong: true};
@@ -97,7 +102,7 @@
       return /^\d{6}$/.test(ip.trim()) ? {ref: ip.trim(), instapayOnly: true} : {wrong: true};
     }
     if(bank === 'GCash'){
-      const raw = after(lines, /reference\s*n(umber|o\.?)/i);
+      const raw = after(lines, REF_LABEL);
       if(raw === null) return {};
       // 13 digits, either in one piece or grouped 4-3-6. Anything after it (the copy icon) is ignored.
       const t = raw.trim().split(/\s+/);
@@ -114,7 +119,13 @@
   const money = s => { const m = MONEY.exec(s || ''); return m ? parseFloat(m[1].replace(/,/g, '')) : null; };
 
   function findAmount(bank, lines, text){
-    const labelled = money(after(lines, /^\W*(payment\s+)?amount\b/i));
+    const AMOUNT_LABEL = /^\W*(?:(?:payment|transfer|transaction|sent)\s+)?amount\b/i;
+    const labelled = money(after(lines, AMOUNT_LABEL));
+    // Amount, fee and total printed on the receipt vouch for each other (11,500.00 + 10.00 = 11,510.00), so the amount
+    // is accepted even when its own line carries no peso sign.
+    const plain = s => { const m = /(?<![\d,.])(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})(?![\d,.])/.exec(s || ''); return m ? parseFloat(m[1].replace(/,/g, '')) : null; };
+    const pa = plain(after(lines, AMOUNT_LABEL)), pf = plain(after(lines, /\bfee\b/i)), pt = plain(after(lines, /^\W*total\b/i));
+    if(pa !== null && pa > 0 && pf !== null && pt !== null && Math.abs(pa + pf - pt) < 0.001) return {amount: pa};
     if(bank === 'GCash'){
       // Sending GCash to a bank shows one total that can include the transfer fee, and the fee is not printed.
       if(/sent\s+gcash\s+to\s+(?!gcash)/i.test(text)) return {amount: null, total: labelled};
